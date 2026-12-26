@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>速さクイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#eff6ff;}
+.rika-root{min-height:100vh;background:#eff6ff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#1e3a8a;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["時速60kmで3時間進むと、進む道のりは？", "180km", ["20km", "63km", "120km"], "道のり＝速さ×時間。60×3＝180km。"],
+  ["分速80mで15分歩くと、進む道のりは？", "1200m", ["95m", "65m", "1500m"], "道のり＝速さ×時間。80×15＝1200m。"],
+  ["240kmの道のりを時速48kmで進むと、かかる時間は？", "5時間", ["4時間", "6時間", "10時間"], "時間＝道のり÷速さ。240÷48＝5時間。"],
+  ["時速36kmは秒速何m？", "秒速10m", ["秒速3.6m", "秒速36m", "秒速60m"], "36km＝36000m、1時間＝3600秒。36000÷3600＝10m。（時速÷3.6で秒速）"],
+  ["秒速20mは時速何km？", "時速72km", ["時速54km", "時速120km", "時速200km"], "秒速×3.6で時速。20×3.6＝72km。"],
+  ["分速600mは時速何km？", "時速36km", ["時速3.6km", "時速10km", "時速60km"], "600×60＝36000m＝36km。分速×60÷1000＝時速。"],
+  ["1500mの道のりを分速75mで進むと、かかる時間は？", "20分", ["15分", "25分", "30分"], "時間＝道のり÷速さ。1500÷75＝20分。"],
+  ["時速4.5kmで40分歩くと、進む道のりは？", "3km", ["1.8km", "4.5km", "6km"], "40分＝2/3時間。4.5×2/3＝3km。時間の単位をそろえる。"],
+  ["1.2kmの道のりを分速60mで進むと、かかる時間は？", "20分", ["12分", "18分", "25分"], "1.2km＝1200m。1200÷60＝20分。単位をそろえる。"],
+  ["行きは時速60km、帰りは時速40kmで往復したときの平均の速さは？", "時速48km", ["時速50km", "時速45km", "時速100km"], "平均の速さ＝全体の道のり÷全体の時間。片道をたとえば120kmとすると、行き2時間・帰り3時間で、240÷5＝48km。速さの平均（50）にはならない。"],
+  ["行きは時速30km、帰りは時速60kmで往復したときの平均の速さは？", "時速40km", ["時速45km", "時速50km", "時速90km"], "片道60kmとすると、行き2時間・帰り1時間。往復120km÷3時間＝40km。"],
+  ["行きは時速20km、帰りは時速30kmで往復したときの平均の速さは？", "時速24km", ["時速25km", "時速50km", "時速10km"], "片道60kmとすると、行き3時間・帰り2時間。往復120km÷5時間＝24km。"],
+  ["家から駅まで840mを分速70mで歩くと、何分かかる？", "12分", ["10分", "14分", "16分"], "840÷70＝12分。"],
+  ["AとBが同じ場所から反対向きに出発。Aは時速12km、Bは時速8km。3時間後の2人の間の道のりは？", "60km", ["12km", "24km", "36km"], "反対向きは速さの和。(12＋8)×3＝60km。"],
+  ["AとBが同じ場所から同じ向きに出発。Aは時速12km、Bは時速8km。3時間後の2人の間の道のりは？", "12km", ["20km", "24km", "60km"], "同じ向きは速さの差。(12－8)×3＝12km。"],
+  ["1800m離れた2人が向かい合って進む。分速70mと分速50m。出会うのは何分後？", "15分", ["10分", "20分", "30分"], "出会い算：道のり÷速さの和。1800÷(70＋50)＝15分。"],
+  ["弟が分速60mで先に出発し、10分後に兄が分速100mで追いかける。兄が弟に追いつくのは兄が出発して何分後？", "15分", ["6分", "10分", "20分"], "弟が先に進んだ道のり60×10＝600m。追いかけ算：600÷(100－60)＝15分。"],
+  ["秒速20mで走る長さ200mの電車が、長さ400mのトンネルに入り始めてから完全に出るまでの時間は？", "30秒", ["20秒", "10秒", "40秒"], "進む道のり＝トンネル＋電車＝400＋200＝600m。600÷20＝30秒。"],
+  ["長さ200mの電車が長さ600mの鉄橋を渡り始めてから渡り終えるまで40秒。電車の速さは？", "秒速20m", ["秒速15m", "秒速5m", "秒速30m"], "進む道のり＝600＋200＝800m。800÷40＝秒速20m。"],
+  ["長さ150mの電車が秒速25mで走る。電柱を通過するのにかかる時間は？", "6秒", ["4秒", "8秒", "25秒"], "電柱は長さがないので進む道のりは電車の長さ150m。150÷25＝6秒。"],
+  ["長さ100mで秒速15mの電車と、長さ150mで秒速10mの電車が反対向きにすれ違う。すれ違いにかかる時間は？", "10秒", ["5秒", "25秒", "50秒"], "すれ違い：(100＋150)÷(15＋10)＝10秒。同じ向きの追い越しなら250÷(15－10)＝50秒。"],
+  ["静水時の速さが時速10kmの船が、流れの速さ時速2kmの川を上るときの速さは？", "時速8km", ["時速12km", "時速10km", "時速5km"], "上りの速さ＝静水時の速さ－流れの速さ＝10－2＝8km。"],
+  ["静水時の速さが時速10kmの船が、流れの速さ時速2kmの川を下るときの速さは？", "時速12km", ["時速8km", "時速10km", "時速20km"], "下りの速さ＝静水時の速さ＋流れの速さ＝10＋2＝12km。"],
+  ["船の下りの速さが時速12km、上りの速さが時速8km。静水時の船の速さは？", "時速10km", ["時速4km", "時速8km", "時速20km"], "静水時の速さ＝(下り＋上り)÷2＝(12＋8)÷2＝10km。"],
+  ["船の下りの速さが時速12km、上りの速さが時速8km。川の流れの速さは？", "時速2km", ["時速4km", "時速10km", "時速20km"], "流れの速さ＝(下り－上り)÷2＝(12－8)÷2＝2km。"],
+  ["同じ時間に進むAとBの速さの比が3:2のとき、進んだ道のりの比は？", "3:2", ["2:3", "9:4", "1:1"], "時間が同じなら、道のりの比＝速さの比。"],
+  ["同じ道のりを進むAとBの速さの比が3:2のとき、かかる時間の比は？", "2:3", ["3:2", "4:9", "1:1"], "道のりが同じなら、時間の比は速さの逆比。"],
+  ["道のりと時間のグラフで、直線の傾きが急なほど、どうなる？", "速さが速い", ["速さが遅い", "速さが同じ", "止まっている"], "グラフの傾きは速さを表す。急なほど同じ時間で多く進む。"],
+  ["道のりと時間のグラフで、横向きに水平な線は何を表す？", "止まっている", ["一定の速さで進む", "だんだん速くなる", "元の場所に戻る"], "時間が進んでも道のりが変わらない＝止まっている。"],
+  ["時速90kmは秒速何m？", "秒速25m", ["秒速15m", "秒速30m", "秒速324m"], "時速÷3.6。90÷3.6＝25m。"],
+  ["時速54kmは秒速何m？", "秒速15m", ["秒速5m", "秒速10m", "秒速20m"], "54÷3.6＝15m。"],
+  ["道のりを求める式は？", "速さ×時間", ["速さ÷時間", "時間÷速さ", "速さ＋時間"], "「は・じ・み」の図：道のり＝速さ×時間、速さ＝道のり÷時間、時間＝道のり÷速さ。"],
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "hayasa_best";
+const QUIZ_KEY = "rv_hayasa";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#2563eb,#1e3a8a)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("hayasa_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_hayasa")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("hayasa_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_hayasa")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_hayasa")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_hayasa",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_hayasa")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_hayasa",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_hayasa")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#eff6ff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#1e3a8a"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#dbeafe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#1e3a8a",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#eff6ff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🏃</div>
+        <h1 className="setup-title" style={{color:"#1e3a8a"}}>速さクイズ</h1>
+        <p className="setup-sub">速さ・時間・道のりの関係を身につけよう！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#dbeafe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#dbeafe",border:"1.5px solid #2563eb",color:"#1e3a8a"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #2563eb":"2px solid #dee2e6",background:totalQ===n?"#2563eb":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #1e3a8a":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#eff6ff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#1e3a8a"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#2563eb"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#dbeafe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#2563eb)",color:"#fff",boxShadow:"0 4px 0 #1e3a8a",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#1e3a8a"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#2563eb"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#2563eb",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #2563eb`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px"}}>{problem.question}</div>
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
