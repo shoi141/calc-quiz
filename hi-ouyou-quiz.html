@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>比の応用・仕事算クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#f0fdf4;}
+.rika-root{min-height:100vh;background:#f0fdf4;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#14532d;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["A:B＝3:4、B:C＝6:7のとき、A:B:Cは？", "9:12:14", ["3:4:7", "3:6:7", "9:12:7"], "Bを4と6の最小公倍数12にそろえる。\nA:B＝9:12、B:C＝12:14。よって9:12:14。"],
+  ["A:B＝5:2、B:C＝3:4のとき、A:B:Cは？", "15:6:8", ["5:2:4", "5:3:4", "15:6:4"], "Bを2と3の最小公倍数6にそろえる。\nA:B＝15:6、B:C＝6:8。よって15:6:8。"],
+  ["A:B＝1:2、A:C＝3:5のとき、A:B:Cは？", "3:6:5", ["1:2:5", "3:2:5", "1:2:3"], "Aを3にそろえる。A:B＝3:6、A:C＝3:5。よって3:6:5。"],
+  ["A:B:C＝2:3:4で、3つの合計が360のとき、Cはいくつですか？", "160", ["120", "80", "90"], "360を2＋3＋4＝9に分けると、1あたり40。\nC＝40×4＝160。"],
+  ["A:B＝4:5、B:C＝10:3で、Aが24のとき、Cはいくつですか？", "9", ["18", "14.4", "30"], "A:B:C＝8:10:3。\nA＝24は8にあたるので1あたり3。C＝3×3＝9。"],
+  ["Aの2/3とBの3/4が等しいとき、A:Bは？", "9:8", ["8:9", "2:3", "3:4"], "A×2/3＝B×3/4のとき、A:B＝3/4:2/3（逆比）。\n通分して9/12:8/12＝9:8。"],
+  ["Aの0.6倍とBの0.4倍が等しいとき、A:Bは？", "2:3", ["3:2", "6:4", "1:1"], "A×0.6＝B×0.4のとき、A:B＝0.4:0.6＝2:3。"],
+  ["A×3＝B×5のとき、A:Bは？", "5:3", ["3:5", "15:1", "1:15"], "かけた数の逆比になる。A:B＝5:3。"],
+  ["同じ金額で、1個120円の品物と1個80円の品物を買います。買える個数の比（120円:80円）は？", "2:3", ["3:2", "120:80", "1:1"], "値段の比は3:2。同じ金額なら個数は逆比で2:3。"],
+  ["歯の数が24の歯車Aと、36の歯車Bがかみ合っています。Aが12回転すると、Bは何回転しますか？", "8回転", ["18回転", "12回転", "6回転"], "かみ合った歯の数は同じ。24×12＝288。\n288÷36＝8回転。"],
+  ["兄と弟の所持金の比は5:3です。兄が弟に400円あげると、2人の所持金は同じになります。兄のはじめの所持金は何円ですか？", "2000円", ["1200円", "1000円", "1600円"], "合計は8。同じになると4ずつ。兄は5→4で1減る。\n1が400円なので、兄は400×5＝2000円。"],
+  ["姉と妹の所持金の比は3:2です。2人とも300円ずつもらうと、比は4:3になりました。姉のはじめの所持金は何円ですか？", "900円", ["600円", "1200円", "1500円"], "差は変わらない。はじめの差は1、あとの差も1。\nはじめ3:2、あと4:3なので、1が300円。姉は300×3＝900円。"],
+  ["兄と弟の所持金の比は7:4です。2人とも500円ずつ使うと、比は3:1になりました。兄のはじめの所持金は何円ですか？", "1400円", ["700円", "2100円", "800円"], "差は変わらない。はじめの差3、あとの差2なので、差をそろえて14:8と9:3（差6）。\n14−9＝5が500円で、1が100円。兄は1400円。"],
+  ["男子と女子の人数の比は3:4です。男子が5人増えると比は7:8になりました。はじめの全体の人数は何人ですか？", "70人", ["35人", "75人", "60人"], "女子は変わらない。4と8をそろえて、はじめ6:8、あと7:8。\n1が5人。はじめは14×5＝70人。"],
+  ["赤玉と白玉の個数の比は5:3です。赤玉を12個取り出すと、赤と白は同じ数になりました。白玉は何個ですか？", "18個", ["30個", "12個", "24個"], "白は変わらない。赤5が3になり、2が12個。1は6個。\n白は6×3＝18個。"],
+  ["A:B:C＝3:4:5で、AとBの和が2800のとき、Cはいくつですか？", "2000", ["1600", "1200", "2400"], "A＋Bは7にあたり、1は400。C＝400×5＝2000。"],
+  ["AとBの和は1500で、Aの1/2とBの1/3が等しいとき、Aはいくつですか？", "600", ["900", "750", "500"], "A×1/2＝B×1/3より、A:B＝1/3:1/2＝2:3。\nA＝1500×2/5＝600。"],
+  ["縦と横の長さの比が3:5の長方形があり、まわりの長さは64cmです。面積は何cm²ですか？", "240cm²", ["60cm²", "120cm²", "135cm²"], "縦＋横は32cm。縦12cm、横20cm。面積は12×20＝240cm²。"],
+  ["Aだけでは12日、Bだけでは6日かかる仕事があります。2人でいっしょにすると何日かかりますか？", "4日", ["9日", "3日", "18日"], "全体を12とすると、Aは1日1、Bは1日2。\n2人で1日3なので、12÷3＝4日。"],
+  ["Aだけでは10日、Bだけでは15日かかる仕事があります。2人でいっしょにすると何日かかりますか？", "6日", ["12.5日", "5日", "25日"], "全体を30とすると、Aは1日3、Bは1日2。\n30÷(3＋2)＝6日。"],
+  ["ある仕事をAは20分、Bは30分、Cは60分で終えます。3人でいっしょにすると何分かかりますか？", "10分", ["30分", "20分", "15分"], "全体を60とすると、1分にA3、B2、C1。\n60÷6＝10分。"],
+  ["水そうを、A管だけでは6時間、B管だけでは9時間で満水にできます。両方使うと何時間何分かかりますか？", "3時間36分", ["7時間30分", "3時間30分", "3時間40分"], "全体を18とすると、1時間にA3、B2。\n18÷5＝3.6時間＝3時間36分。"],
+  ["Aだけでは12日かかる仕事を、Aが4日した後、残りをBが12日で終えました。この仕事をBだけですると何日かかりますか？", "18日", ["16日", "24日", "8日"], "全体を12とするとAは1日1。4日で4、残り8をBが12日でしたので、Bは1日2/3。\n12÷2/3＝18日。"],
+  ["満水の水そうを、A管で入れると20分、排水管で出すと30分で空になります。空の水そうでA管と排水管を同時に開けると、満水まで何分かかりますか？", "60分", ["12分", "10分", "50分"], "全体を60とすると、入れるのは1分に3、出すのは1分に2。\n1分に1ずつたまるので、60分。"],
+  ["ある仕事を、AとBの2人ですると6日、Aだけだと10日かかります。Bだけだと何日かかりますか？", "15日", ["4日", "16日", "7.5日"], "全体を30とすると、2人で1日5、Aは1日3。\nBは1日2なので、30÷2＝15日。"],
+  ["Aだけで15日、Bだけで10日かかる仕事を、はじめ2人でいっしょにし、途中からAだけで仕上げたら全部で9日かかりました。2人でいっしょにしたのは何日ですか？", "4日", ["5日", "3日", "6日"], "全体を30とすると、Aは1日2、Bは1日3。\n9日全部Aだけなら18。足りない12はBがした分で、12÷3＝4日。"],
+  ["6人で10日かかる仕事を、4人ですると何日かかりますか？", "15日", ["8日", "12日", "20日"], "仕事の量は6×10＝60（人・日）。\n60÷4＝15日。"],
+  ["8人で12日かかる仕事を、はじめの6日は8人でし、残りを4日で終えるには何人必要ですか？", "12人", ["8人", "16人", "10人"], "全体は8×12＝96。6日で48、残り48を4日でするので、48÷4＝12人。"],
+  ["開場前に240人並んでいて、毎分6人ずつ増えます。窓口1つで毎分10人ずつ入場させると、何分で行列がなくなりますか？", "60分", ["24分", "15分", "40分"], "1分に10−6＝4人ずつ減る。240÷4＝60分。"],
+  ["行列があり、一定の割合で人が増えます。窓口1つなら60分、2つなら20分で行列がなくなります。窓口3つなら何分ですか？", "12分", ["10分", "15分", "20分"], "1分に増える人数を1とする。窓口1つで1分にmとすると、60m−60＝40m−20。\nm＝2、はじめの行列は60。\n3つなら1分に6−1＝5ずつ減るので、60÷5＝12分。"],
+  ["牧場の草を、牛10頭なら20日、15頭なら10日で食べつくします（草は毎日同じだけ生えます）。25頭なら何日で食べつくしますか？", "5日", ["4日", "8日", "6日"], "1頭が1日に食べる量を1とする。10×20＝200、15×10＝150。\n10日で50の差→1日に5生える。はじめの草は200−100＝100。\n25頭なら1日に25−5＝20ずつ減り、100÷20＝5日。"],
+  ["牧場の草を、牛10頭なら20日、15頭なら10日で食べつくします。1日に生える草は、牛何頭が1日に食べる量ですか？", "5頭分", ["10頭分", "15頭分", "2頭分"], "10×20＝200、15×10＝150。差の50が10日分の生える量。1日に5頭分。"],
+  ["わき水がある井戸の水を、ポンプ3台なら20分、5台なら10分でくみつくします。7台では何分何秒かかりますか？", "6分40秒", ["6分", "7分", "5分"], "ポンプ1台が1分にくむ量を1とする。3×20＝60、5×10＝50。1分に1わく。\nはじめの水は60−20＝40。7台なら1分に6ずつ減り、40÷6＝6と2/3分＝6分40秒。"],
+  ["開場前に180人並んでいて、毎分4人ずつ増えます。窓口から毎分13人ずつ入場させると、何分で行列がなくなりますか？", "20分", ["18分", "15分", "10分"], "1分に13−4＝9人ずつ減る。180÷9＝20分。"],
+  ["A:B＝3:5で、Bが40のとき、Aはいくつですか？", "24", ["20", "15", "30"], "Bの5が40なので1は8。A＝8×3＝24。"],
+  ["父と子の年れいの比は4:1です。12年後には2:1になります。今の父は何才ですか？", "24才", ["36才", "48才", "12才"], "差は変わらない。今4:1（差3）、12年後2:1（差1）→6:3にそろえる。\n4:1が6:3になり、2が12年。1は6年。父は6×4＝24才。"],
+  ["4800円をA:B:C＝1:2:3に分けると、Bは何円ですか？", "1600円", ["800円", "2400円", "1200円"], "1＋2＋3＝6。1は800円。B＝800×2＝1600円。"],
+  ["ある仕事を、Aは1時間で全体の1/4、Bは1時間で全体の1/6します。2人でいっしょにすると何時間何分かかりますか？", "2時間24分", ["2時間30分", "5時間", "2時間"], "1時間に1/4＋1/6＝5/12。\n1÷5/12＝12/5時間＝2時間24分。"],
+  ["ある仕事を、AとBで12日、BとCで15日、CとAで20日で終えます。3人でいっしょにすると何日かかりますか？", "10日", ["20日", "5日", "12日"], "全体を60とすると、1日にA＋B＝5、B＋C＝4、C＋A＝3。\n合計12は3人の2倍分なので、3人で1日6。60÷6＝10日。"],
+  ["Aの1/3、Bの1/4、Cの1/5が等しいとき、A:B:Cは？", "3:4:5", ["5:4:3", "1:1:1", "20:15:12"], "A×1/3＝B×1/4＝C×1/5のとき、それぞれ3、4、5にあたる。A:B:C＝3:4:5。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "hi-ouyou_best";
+const QUIZ_KEY = "rv_hi-ouyou";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#16a34a,#14532d)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("hi-ouyou_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_hi-ouyou")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("hi-ouyou_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_hi-ouyou")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_hi-ouyou")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_hi-ouyou",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_hi-ouyou")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_hi-ouyou",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_hi-ouyou")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#dcfce7",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#14532d",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">⚖️</div>
+        <h1 className="setup-title" style={{color:"#14532d"}}>比の応用・仕事算クイズ</h1>
+        <p className="setup-sub">連比・逆比・比の文章題・仕事算・ニュートン算！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#dcfce7":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#dcfce7",border:"1.5px solid #16a34a",color:"#14532d"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #16a34a":"2px solid #dee2e6",background:totalQ===n?"#16a34a":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #14532d":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#16a34a"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#dcfce7"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#16a34a)",color:"#fff",boxShadow:"0 4px 0 #14532d",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#14532d"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#16a34a"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#16a34a",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #16a34a`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

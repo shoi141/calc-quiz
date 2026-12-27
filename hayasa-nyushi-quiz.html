@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>速さの入試問題クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#eff6ff;}
+.rika-root{min-height:100vh;background:#eff6ff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#1e3a8a;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["時計の長針は1分間に何度進みますか？", "6度", ["0.5度", "1度", "30度"], "長針は60分で360度。360÷60＝6度。"],
+  ["時計の短針は1分間に何度進みますか？", "0.5度", ["6度", "1度", "30度"], "短針は12時間（720分）で360度。360÷720＝0.5度。"],
+  ["3時ちょうどのとき、長針と短針がつくる小さいほうの角は何度ですか？", "90度", ["120度", "60度", "270度"], "1時間の目もりは30度。3時は短針が12から3目もり。\n30×3＝90度。"],
+  ["8時ちょうどのとき、長針と短針がつくる小さいほうの角は何度ですか？", "120度", ["150度", "90度", "240度"], "1時間の目もりは30度。8時は短針が12から8目もり。\n30×8＝240度→小さいほうは360−240＝120度。"],
+  ["5時ちょうどのとき、長針と短針がつくる小さいほうの角は何度ですか？", "150度", ["180度", "120度", "210度"], "1時間の目もりは30度。5時は短針が12から5目もり。\n30×5＝150度。"],
+  ["2時20分のとき、長針と短針がつくる小さいほうの角は何度ですか？", "50度", ["60度", "35度", "100度"], "短針：30×2＋0.5×20＝70度\n長針：6×20＝120度\n差は50度。"],
+  ["4時30分のとき、長針と短針がつくる小さいほうの角は何度ですか？", "45度", ["60度", "30度", "90度"], "短針：30×4＋0.5×30＝135度\n長針：6×30＝180度\n差は45度。"],
+  ["9時15分のとき、長針と短針がつくる小さいほうの角は何度ですか？", "172.5度", ["180度", "157.5度", "345度"], "短針：30×9＋0.5×15＝277.5度\n長針：6×15＝90度\n差は187.5度→小さいほうは172.5度。"],
+  ["7時40分のとき、長針と短針がつくる小さいほうの角は何度ですか？", "10度", ["30度", "5度", "20度"], "短針：30×7＋0.5×40＝230度\n長針：6×40＝240度\n差は10度。"],
+  ["3時と4時の間で、長針と短針が重なるのは3時何分ですか？", "3時16と4/11分", ["3時15分", "3時16分", "3時17と4/11分"], "3時に短針は長針より90度先。\n1分に6−0.5＝5.5度ずつ追いつくので、90÷5.5＝16と4/11分。"],
+  ["6時と7時の間で、長針と短針が重なるのは6時何分ですか？", "6時32と8/11分", ["6時30分", "6時31分", "6時33と8/11分"], "6時に短針は長針より180度先。\n1分に6−0.5＝5.5度ずつ追いつくので、180÷5.5＝32と8/11分。"],
+  ["2時と3時の間で、長針と短針が一直線（180度）になるのは2時何分ですか？", "2時43と7/11分", ["2時10と10/11分", "2時40分", "2時45分"], "長針が短針に60度追いつき、さらに180度引きはなす。\n(60＋180)÷5.5＝240÷5.5＝43と7/11分。"],
+  ["まわりの長さが1200mの池のまわりを、Aは分速80m、Bは分速60mで、同じ場所から同じ向きに歩きます。AがBに初めて追いつくのは何分後ですか？", "60分後", ["30分後", "80分後", "120分後"], "同じ向きなので、1分に80−60＝20mずつ差が開く。\n1周（1200m）差がつくと追いつくので、1200÷20＝60分後。"],
+  ["まわりの長さが1000mの池のまわりを、Aは分速90m、Bは分速65mで、同じ場所から同じ向きに歩きます。AがBに初めて追いつくのは何分後ですか？", "40分後", ["20分後", "60分後", "80分後"], "同じ向きなので、1分に90−65＝25mずつ差が開く。\n1周（1000m）差がつくと追いつくので、1000÷25＝40分後。"],
+  ["まわりの長さが1500mの池のまわりを、Aは分速70m、Bは分速80mで、同じ場所から反対向きに歩きます。2回目に出会うのは何分後ですか？", "20分後", ["10分後", "300分後", "30分後"], "出会うたびに、2人で合わせて1周ずつ歩く。\n2回目は2周分で3000m。3000÷(70＋80)＝20分後。"],
+  ["まわりの長さが2400mの池のまわりを、Aは分速90m、Bは分速70mで、同じ場所から反対向きに歩きます。2回目に出会うのは何分後ですか？", "30分後", ["15分後", "240分後", "45分後"], "出会うたびに、2人で合わせて1周ずつ歩く。\n2回目は2周分で4800m。4800÷(90＋70)＝30分後。"],
+  ["1200mはなれたA地点とB地点から、兄（分速60m）と弟（分速40m）が同時に向かい合って出発し、それぞれ相手の出発地点で折り返して往復します。2回目に出会うのは出発してから何分後ですか？", "36分後", ["12分後", "24分後", "48分後"], "1回目に出会うまでに2人で1往復の半分（1200m）。\n2回目に出会うまでに2人で合わせて1200×3＝3600m歩く。\n3600÷(60＋40)＝36分後。"],
+  ["900mはなれたA地点とB地点から、兄（分速50m）と弟（分速40m）が同時に向かい合って出発し、それぞれ相手の出発地点で折り返して往復します。2回目に出会うのは出発してから何分後ですか？", "30分後", ["10分後", "20分後", "40分後"], "1回目に出会うまでに2人で1往復の半分（900m）。\n2回目に出会うまでに2人で合わせて900×3＝2700m歩く。\n2700÷(50＋40)＝30分後。"],
+  ["家から駅まで2000mあります。はじめ分速60mで歩き、途中から分速100mで走ると、全部で24分かかりました。走ったのは何分間ですか？", "14分間", ["10分間", "12分間", "20分間"], "24分全部歩くと60×24＝1440m。2000mまで560m足りない。\n1分走るごとに100−60＝40m多く進むので、560÷40＝14分間。"],
+  ["家から公園まで1800mあります。はじめ分速50mで歩き、途中から分速90mで走ると、全部で28分かかりました。歩いたのは何分間ですか？", "18分間", ["10分間", "14分間", "20分間"], "28分全部歩くと50×28＝1400m。1800mまで400m足りない。\n走った時間は400÷(90−50)＝10分。歩いたのは28−10＝18分間。"],
+  ["3600mはなれたA地点とB地点から、Aは分速70m、Bは分速50mで同時に向かい合って出発しました。2人が出会うのはA地点から何mのところですか？", "2100m", ["1500m", "1800m", "2400m"], "出会うまでの時間は3600÷(70＋50)＝30分。\nAは70×30＝2100m進む。"],
+  ["弟が分速60mで家を出てから12分後に、忘れ物に気づいた兄が分速150mで追いかけました。兄は家を出てから何分後に弟に追いつきますか？", "8分後", ["20分後", "4.8分後", "12分後"], "兄が出るとき、差は60×12＝720m。\n1分に150−60＝90m縮むので、720÷90＝8分後。"],
+  ["秒速20mの電車が、長さ440mの鉄橋を渡り始めてから渡り終えるまでに30秒かかりました。この電車の長さは何mですか？", "160m", ["600m", "140m", "180m"], "30秒で進んだ道のりは20×30＝600m。\nこれは「鉄橋＋電車の長さ」なので、600−440＝160m。"],
+  ["ある電車が、長さ440mの鉄橋を渡るのに30秒、長さ840mのトンネルを通過するのに50秒かかりました。この電車の速さは秒速何mですか？", "秒速20m", ["秒速16m", "秒速22m", "秒速25m"], "鉄橋とトンネルの長さの差400mを、50−30＝20秒で進んでいる。\n400÷20＝秒速20m。"],
+  ["ある電車が、電柱の前を通過するのに8秒、長さ240mの鉄橋を渡り始めてから渡り終えるまでに20秒かかりました。この電車の長さは何mですか？", "160m", ["240m", "120m", "200m"], "鉄橋の240mを進むのに20−8＝12秒かかるので、速さは240÷12＝秒速20m。\n電柱の通過8秒で進むのが電車の長さ。20×8＝160m。"],
+  ["長さ200mで秒速25mの電車が、長さ160mで秒速16mの電車に追いついてから追いこすまでに何秒かかりますか？", "40秒", ["36秒", "45秒", "24秒"], "追いこすには、2つの長さの和200＋160＝360mだけ多く進めばよい。\n1秒に25−16＝9m差がつくので、360÷9＝40秒。"],
+  ["長さ180mの電車と長さ220mの電車がすれちがうのに10秒かかりました。一方の速さが秒速18mのとき、もう一方の速さは秒速何mですか？", "秒速22m", ["秒速40m", "秒速18m", "秒速20m"], "すれちがいで進む道のりの和は180＋220＝400m。\n2つの速さの和は400÷10＝秒速40m。40−18＝秒速22m。"],
+  ["長さ138mで秒速21mの電車が、向こうから秒速2mで歩いてくる人とすれちがうのに何秒かかりますか？", "6秒", ["7秒", "8秒", "5秒"], "向かい合うので速さの和21＋2＝秒速23m。\n電車の長さ138mを進めばよいので、138÷23＝6秒。"],
+  ["川ぞいのA地点とB地点は36kmはなれています。船で上ると3時間、下ると2時間かかります。この船の静水時の速さは時速何kmですか？", "時速15km", ["時速12km", "時速18km", "時速3km"], "上りの速さ36÷3＝時速12km、下りの速さ36÷2＝時速18km。\n静水時の速さ＝(上り＋下り)÷2＝(12＋18)÷2＝時速15km。"],
+  ["川ぞいのA地点とB地点は36kmはなれています。船で上ると3時間、下ると2時間かかります。川の流れの速さは時速何kmですか？", "時速3km", ["時速6km", "時速15km", "時速2km"], "上りは時速12km、下りは時速18km。\n流れの速さ＝(下り−上り)÷2＝(18−12)÷2＝時速3km。"],
+  ["静水時の速さが時速12kmの船が、流れの速さ時速3kmの川で、30kmはなれた2地点を往復しました。往復にかかった時間は？", "5時間20分", ["5時間", "4時間", "5時間30分"], "上りは12−3＝時速9kmで30÷9＝3と1/3時間（3時間20分）。\n下りは12＋3＝時速15kmで30÷15＝2時間。\n合わせて5時間20分。"],
+  ["静水時の速さが時速10kmの船で、同じ道のりを上ると下りの1.5倍の時間がかかりました。川の流れの速さは時速何kmですか？", "時速2km", ["時速5km", "時速2.5km", "時速1km"], "時間の比が上り:下り＝3:2なので、速さの比は上り:下り＝2:3。\n上りは10−流れ、下りは10＋流れで、和は20。\n20を2:3に分けると上り8、下り12。流れは10−8＝時速2km。"],
+  ["長方形ABCDで、AB＝6cm、BC＝10cmです。点PはAを出発し、辺上をA→B→C→Dと毎秒1cmで動きます。出発してから4秒後の三角形APDの面積は何cm²ですか？", "20cm²", ["12cm²", "30cm²", "40cm²"], "Pは辺AB上でAP＝4cm。\n三角形APDは底辺AD＝10cm、高さAP＝4cm。10×4÷2＝20cm²。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><rect x=\"50\" y=\"30\" width=\"200\" height=\"120\" fill=\"#f5f3ff\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"36\" y=\"28\" fill=\"#111827\">A<\/text><text x=\"36\" y=\"164\" fill=\"#111827\">B<\/text><text x=\"254\" y=\"164\" fill=\"#111827\">C<\/text><text x=\"254\" y=\"28\" fill=\"#111827\">D<\/text><text x=\"24\" y=\"94\" fill=\"#374151\">6cm<\/text><text x=\"130\" y=\"172\" fill=\"#374151\">10cm<\/text><text x=\"150\" y=\"20\" text-anchor=\"middle\" fill=\"#7c3aed\">PはA→B→C→Dと毎秒1cmで動く<\/text><\/svg>"],
+  ["長方形ABCDで、AB＝6cm、BC＝10cmです。点PはAを出発し、辺上をA→B→C→Dと毎秒1cmで動きます。出発してから10秒後の三角形APDの面積は何cm²ですか？", "30cm²", ["50cm²", "20cm²", "60cm²"], "6秒〜16秒はPが辺BC上。\n底辺AD＝10cm、高さはAB＝6cmで一定。10×6÷2＝30cm²。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><rect x=\"50\" y=\"30\" width=\"200\" height=\"120\" fill=\"#f5f3ff\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"36\" y=\"28\" fill=\"#111827\">A<\/text><text x=\"36\" y=\"164\" fill=\"#111827\">B<\/text><text x=\"254\" y=\"164\" fill=\"#111827\">C<\/text><text x=\"254\" y=\"28\" fill=\"#111827\">D<\/text><text x=\"24\" y=\"94\" fill=\"#374151\">6cm<\/text><text x=\"130\" y=\"172\" fill=\"#374151\">10cm<\/text><text x=\"150\" y=\"20\" text-anchor=\"middle\" fill=\"#7c3aed\">PはA→B→C→Dと毎秒1cmで動く<\/text><\/svg>"],
+  ["長方形ABCDで、AB＝6cm、BC＝10cmです。点PはAを出発し、辺上をA→B→C→Dと毎秒1cmで動きます。出発してから19秒後の三角形APDの面積は何cm²ですか？", "15cm²", ["30cm²", "10cm²", "45cm²"], "16秒でCに着き、そこから辺CD上を動く。19秒後はPD＝6−3＝3cm。\n10×3÷2＝15cm²。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><rect x=\"50\" y=\"30\" width=\"200\" height=\"120\" fill=\"#f5f3ff\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"36\" y=\"28\" fill=\"#111827\">A<\/text><text x=\"36\" y=\"164\" fill=\"#111827\">B<\/text><text x=\"254\" y=\"164\" fill=\"#111827\">C<\/text><text x=\"254\" y=\"28\" fill=\"#111827\">D<\/text><text x=\"24\" y=\"94\" fill=\"#374151\">6cm<\/text><text x=\"130\" y=\"172\" fill=\"#374151\">10cm<\/text><text x=\"150\" y=\"20\" text-anchor=\"middle\" fill=\"#7c3aed\">PはA→B→C→Dと毎秒1cmで動く<\/text><\/svg>"],
+  ["長方形ABCDで、AB＝6cm、BC＝10cmです。点PはAを出発し、辺上をA→B→C→Dと毎秒1cmで動きます。三角形APDの面積が2回目に20cm²になるのは、出発してから何秒後ですか？", "18秒後", ["4秒後", "16秒後", "20秒後"], "辺CD上で面積20cm²になるのはPD＝20×2÷10＝4cm。\nCからは6−4＝2cm進んだところで、16＋2＝18秒後。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><rect x=\"50\" y=\"30\" width=\"200\" height=\"120\" fill=\"#f5f3ff\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"36\" y=\"28\" fill=\"#111827\">A<\/text><text x=\"36\" y=\"164\" fill=\"#111827\">B<\/text><text x=\"254\" y=\"164\" fill=\"#111827\">C<\/text><text x=\"254\" y=\"28\" fill=\"#111827\">D<\/text><text x=\"24\" y=\"94\" fill=\"#374151\">6cm<\/text><text x=\"130\" y=\"172\" fill=\"#374151\">10cm<\/text><text x=\"150\" y=\"20\" text-anchor=\"middle\" fill=\"#7c3aed\">PはA→B→C→Dと毎秒1cmで動く<\/text><\/svg>"],
+  ["長方形ABCDで、AB＝6cm、BC＝10cmです。点PはAを出発し、辺上をA→B→C→Dと毎秒1cmで動きます。三角形APDの面積が変わらないのは何秒間ですか？", "10秒間", ["6秒間", "16秒間", "8秒間"], "Pが辺BC上にある6秒後〜16秒後は高さが変わらない。16−6＝10秒間。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><rect x=\"50\" y=\"30\" width=\"200\" height=\"120\" fill=\"#f5f3ff\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"36\" y=\"28\" fill=\"#111827\">A<\/text><text x=\"36\" y=\"164\" fill=\"#111827\">B<\/text><text x=\"254\" y=\"164\" fill=\"#111827\">C<\/text><text x=\"254\" y=\"28\" fill=\"#111827\">D<\/text><text x=\"24\" y=\"94\" fill=\"#374151\">6cm<\/text><text x=\"130\" y=\"172\" fill=\"#374151\">10cm<\/text><text x=\"150\" y=\"20\" text-anchor=\"middle\" fill=\"#7c3aed\">PはA→B→C→Dと毎秒1cmで動く<\/text><\/svg>"],
+  ["1辺12cmの正方形ABCDで、点PがBを出発し、辺上をB→C→Dと毎秒3cmで動きます。出発してから2秒後の三角形ABPの面積は何cm²ですか？", "36cm²", ["72cm²", "18cm²", "24cm²"], "BP＝3×2＝6cm。\n12×6÷2＝36cm²。"],
+  ["1辺12cmの正方形ABCDで、点PがBを出発し、辺上をB→C→Dと毎秒3cmで動きます。三角形ABPの面積が54cm²になるのは、出発してから何秒後ですか？", "3秒後", ["4.5秒後", "6秒後", "2秒後"], "12×BP÷2＝54より、BP＝9cm。\n9÷3＝3秒後。"],
+  ["1辺12cmの正方形ABCDで、点PがBを出発し、辺上をB→C→Dと毎秒3cmで動きます。出発してから6秒後の三角形ABPの面積は何cm²ですか？", "72cm²", ["108cm²", "36cm²", "144cm²"], "4秒でCに着き、その後は辺CD上。\n底辺AB＝12cm、高さ12cmで一定なので、12×12÷2＝72cm²。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "hayasa-nyushi_best";
+const QUIZ_KEY = "rv_hayasa-nyushi";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#2563eb,#1e3a8a)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("hayasa-nyushi_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_hayasa-nyushi")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("hayasa-nyushi_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_hayasa-nyushi")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_hayasa-nyushi")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_hayasa-nyushi",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_hayasa-nyushi")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_hayasa-nyushi",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_hayasa-nyushi")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#eff6ff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#1e3a8a"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#dbeafe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#1e3a8a",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#eff6ff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">⏰</div>
+        <h1 className="setup-title" style={{color:"#1e3a8a"}}>速さの入試問題クイズ</h1>
+        <p className="setup-sub">時計算・旅人算・通過算・流水算・点の移動にチャレンジ！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#dbeafe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#dbeafe",border:"1.5px solid #2563eb",color:"#1e3a8a"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #2563eb":"2px solid #dee2e6",background:totalQ===n?"#2563eb":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #1e3a8a":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#eff6ff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#1e3a8a"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#2563eb"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#dbeafe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#2563eb)",color:"#fff",boxShadow:"0 4px 0 #1e3a8a",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#1e3a8a"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#2563eb"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#2563eb",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #2563eb`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #1e3a8a"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

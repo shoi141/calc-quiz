@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>売買損益クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#f0fdf4;}
+.rika-root{min-height:100vh;background:#f0fdf4;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#14532d;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["原価800円の品物に、原価の2割の利益を見こんで定価をつけました。定価は何円ですか？", "960円", ["160円", "640円", "820円"], "定価＝原価×(1＋利益の割合)。800×1.2＝960円。"],
+  ["原価1500円の品物に、原価の3割の利益を見こんで定価をつけました。定価は何円ですか？", "1950円", ["450円", "1050円", "1530円"], "定価＝原価×(1＋利益の割合)。1500×1.3＝1950円。"],
+  ["原価2400円の品物に、原価の25%の利益を見こんで定価をつけました。定価は何円ですか？", "3000円", ["600円", "1800円", "2425円"], "定価＝原価×(1＋利益の割合)。2400×1.25＝3000円。"],
+  ["定価2000円の品物を2割引で売ります。売り値は何円ですか？", "1600円", ["400円", "1980円", "2400円"], "2割引は定価の1−0.2＝0.8倍。2000×0.8＝1600円。"],
+  ["定価3500円の品物を3割引で売ります。売り値は何円ですか？", "2450円", ["1050円", "3470円", "4550円"], "3割引は定価の1−0.3＝0.7倍。3500×0.7＝2450円。"],
+  ["定価1200円の品物を900円で売りました。定価の何%引きですか？", "25%引き", ["30%引き", "75%引き", "20%引き"], "値引きは1200−900＝300円。300÷1200＝0.25→25%引き。"],
+  ["定価2500円の品物を2000円で売りました。定価の何割引きですか？", "2割引き", ["5割引き", "8割引き", "2割5分引き"], "値引きは500円。500÷2500＝0.2→2割引き。"],
+  ["原価1000円の品物に3割の利益を見こんで定価をつけ、定価の1割引きで売りました。利益は何円ですか？", "170円", ["200円", "300円", "130円"], "定価は1000×1.3＝1300円。売り値は1300×0.9＝1170円。\n利益は1170−1000＝170円。"],
+  ["利益を求める式は？", "売り値−原価", ["定価−売り値", "原価−売り値", "売り値＋原価"], "利益は「実際に売った値段」から「仕入れた値段」を引いたもの。"],
+  ["原価の2割の利益を見こんで定価をつけましたが、定価の1割引きで売ったので利益は80円でした。原価は何円ですか？", "1000円", ["800円", "400円", "1200円"], "売り値は原価×1.2×0.9＝原価×1.08。\n利益は原価の0.08倍が80円なので、原価は80÷0.08＝1000円。"],
+  ["原価の3割の利益を見こんで定価をつけ、定価の2割引きで売ったら利益は16円でした。原価は何円ですか？", "400円", ["160円", "320円", "800円"], "売り値は原価×1.3×0.8＝原価×1.04。\n0.04倍が16円なので、16÷0.04＝400円。"],
+  ["原価の25%の利益を見こんで定価をつけ、定価から200円引いて売ったら利益は100円でした。原価は何円ですか？", "1200円", ["400円", "800円", "1500円"], "見こんだ利益は100＋200＝300円。これが原価の25%なので、300÷0.25＝1200円。"],
+  ["原価の4割増しの定価をつけ、定価の3割引きで売ったら30円の損になりました。原価は何円ですか？", "1500円", ["750円", "3000円", "1000円"], "売り値は原価×1.4×0.7＝原価×0.98。\n損は原価の0.02倍で30円。30÷0.02＝1500円。"],
+  ["原価より300円高い定価をつけ、定価の1割引きで売ったら利益は120円でした。原価は何円ですか？", "1500円", ["1200円", "1800円", "1000円"], "定価の1割を値引きしたので、値引き額は300−120＝180円。\n定価は180÷0.1＝1800円、原価は1800−300＝1500円。"],
+  ["原価2000円の品物に定価をつけ、定価の1割引きで売ったら、原価の8%の利益がありました。定価は何円ですか？", "2400円", ["2160円", "2200円", "1944円"], "売り値は2000×1.08＝2160円。\n定価×0.9＝2160より、定価は2400円。"],
+  ["ある品物を、原価の1.3倍の1560円で売りました。原価は何円ですか？", "1200円", ["2028円", "1092円", "1300円"], "原価×1.3＝1560。1560÷1.3＝1200円。"],
+  ["定価の2割引きで売ると、原価の2割の利益があります。定価は原価の何倍ですか？", "1.5倍", ["1.2倍", "1.44倍", "1.25倍"], "定価×0.8＝原価×1.2。\n定価＝原価×1.2÷0.8＝原価×1.5。"],
+  ["定価の15%引きで売ったら、売り値は1700円でした。定価は何円ですか？", "2000円", ["1955円", "1445円", "1850円"], "定価×0.85＝1700。1700÷0.85＝2000円。"],
+  ["1個100円の品物を200個仕入れ、3割の利益を見こんで定価をつけました。全部定価で売れたときの利益は何円ですか？", "6000円", ["26000円", "3000円", "600円"], "定価は130円。1個30円の利益が200個で6000円。"],
+  ["1個100円の品物を200個仕入れ、3割の利益を見こんで定価をつけました。150個を定価で売り、残りを定価の2割引きで売りました。利益は何円ですか？", "4700円", ["6000円", "5000円", "4400円"], "定価130円×150個＝19500円。\n残り50個は104円で5200円。売り上げ24700円。\n仕入れは20000円なので、利益は4700円。"],
+  ["1個80円の品物を250個仕入れ、1個120円で売りました。30個がこわれて売れなかったとき、利益は何円ですか？", "6400円", ["10000円", "8800円", "3600円"], "売れたのは220個で、売り上げ120×220＝26400円。\n仕入れは80×250＝20000円。利益は6400円。"],
+  ["1個50円で300個仕入れた品物を、1個80円で売ります。利益を6000円以上にするには、少なくとも何個売ればよいですか？", "263個", ["200個", "262個", "75個"], "仕入れは15000円。売り上げが21000円以上必要。\n21000÷80＝262.5なので、263個以上。"],
+  ["定価200円の品物を100個仕入れ、売れ残りは定価の半額で全部売りました。売り上げは17000円でした。定価で売れたのは何個ですか？", "70個", ["30個", "85個", "60個"], "全部半額なら100×100＝10000円。7000円多い。\n定価で1個売るごとに100円多くなるので、7000÷100＝70個。"],
+  ["1個600円で50個仕入れ、2割5分の利益を見こんで定価をつけました。全部売れたときの利益は何円ですか？", "7500円", ["37500円", "750円", "12500円"], "1個の利益は600×0.25＝150円。150×50＝7500円。"],
+  ["原価1000円の品物100個に、4割の利益を見こんで定価をつけました。60個は定価で、残りは定価の3割引きで全部売れました。利益は何円ですか？", "23200円", ["40000円", "28000円", "16000円"], "定価1400円×60個＝84000円。\n3割引きは980円×40個＝39200円。\n売り上げ123200円−仕入れ100000円＝23200円。"],
+  ["1個120円で仕入れた品物を1個150円で売り、利益は合計4500円でした。何個売りましたか？", "150個", ["30個", "180個", "120個"], "1個の利益は30円。4500÷30＝150個。"],
+  ["実際に売った値段のことを何といいますか？", "売り値（売価）", ["定価", "原価", "利益"], "定価は「つけた値段」、売り値は「実際に売った値段」。"],
+  ["「仕入れ値」と同じ意味のことばは？", "原価", ["定価", "売り値", "利益"], "仕入れにかかった値段が原価。"],
+  ["「定価の2割引き」は、定価の何倍ですか？", "0.8倍", ["0.2倍", "1.2倍", "0.08倍"], "1−0.2＝0.8倍。"],
+  ["定価の1割引きをさらに1割引きすると、定価の何%引きになりますか？", "19%引き", ["20%引き", "11%引き", "21%引き"], "0.9×0.9＝0.81倍なので、1−0.81＝0.19→19%引き。"],
+  ["原価の2割増しで定価をつけ、定価の2割引きで売りました。結果はどうなりますか？", "原価の4%の損", ["損も得もない", "原価の4%の利益", "原価の2%の損"], "1.2×0.8＝0.96倍。原価より0.04（4%）安く売ったので損。"],
+  ["消費税10%をふくめた値段が1100円の品物の、税ぬきの値段は何円ですか？", "1000円", ["990円", "1110円", "1089円"], "税ぬき×1.1＝1100。1100÷1.1＝1000円。"],
+  ["ある品物を定価の2割引きで売ると100円の利益、3割引きで売ると50円の損になります。定価は何円ですか？", "1500円", ["1000円", "1200円", "750円"], "2割引きと3割引きの差（定価の1割）が、100＋50＝150円。\n定価は150÷0.1＝1500円。"],
+  ["ある品物を定価の2割引きで売ると100円の利益、3割引きで売ると50円の損になります。原価は何円ですか？", "1100円", ["1200円", "1050円", "1500円"], "定価は1500円（1割が150円）。2割引きの売り値は1200円。\n利益100円なので、原価は1200−100＝1100円。"],
+  ["原価の4割の利益を見こんで定価をつけました。損をしないのは、定価の何割引きまでですか（割の単位で答える）。", "2割引きまで", ["4割引きまで", "3割引きまで", "1割引きまで"], "定価は原価の1.4倍。2割引きは1.4×0.8＝1.12倍で得、3割引きは1.4×0.7＝0.98倍で損。\nよって2割引きまで。"],
+  ["1個80円の品物を何個か仕入れ、1個120円で売りました。10個売れ残り、利益は2800円でした。何個仕入れましたか？", "100個", ["70個", "80個", "90個"], "全部売れれば利益は2800＋120×10＝4000円。\n1個40円の利益なので、4000÷40＝100個。"],
+  ["原価800円の品物を1000円で売りました。利益は原価の何%ですか？", "25%", ["20%", "200%", "80%"], "利益200円÷原価800円＝0.25→25%。"],
+  ["定価の2割引きで売っても、原価の1割2分の利益があるようにします。定価は原価の何割増しにすればよいですか？", "4割増し", ["3割2分増し", "2割増し", "3割増し"], "定価×0.8＝原価×1.12。\n定価＝原価×1.12÷0.8＝原価×1.4→4割増し。"],
+  ["原価1500円の品物を定価の25%引きで売ったら、利益は450円でした。定価は何円ですか？", "2600円", ["2000円", "2400円", "1950円"], "売り値は1500＋450＝1950円。\n定価×0.75＝1950より、定価は2600円。"],
+  ["原価1500円の品物に何%の利益を見こんで定価をつけ、定価の1割引きで売ると利益が120円になりますか？", "20%", ["10%", "8%", "18%"], "売り値は1500＋120＝1620円。定価は1620÷0.9＝1800円。\n利益の見こみは300円で、300÷1500＝0.2→20%。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "baibai_best";
+const QUIZ_KEY = "rv_baibai";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#16a34a,#14532d)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("baibai_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_baibai")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("baibai_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_baibai")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_baibai")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_baibai",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_baibai")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_baibai",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_baibai")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#dcfce7",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#14532d",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🏷️</div>
+        <h1 className="setup-title" style={{color:"#14532d"}}>売買損益クイズ</h1>
+        <p className="setup-sub">原価・定価・売り値・利益の関係を身につけよう！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#dcfce7":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#dcfce7",border:"1.5px solid #16a34a",color:"#14532d"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #16a34a":"2px solid #dee2e6",background:totalQ===n?"#16a34a":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #14532d":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#16a34a"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#dcfce7"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#16a34a)",color:"#fff",boxShadow:"0 4px 0 #14532d",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#14532d"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#16a34a"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#16a34a",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #16a34a`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

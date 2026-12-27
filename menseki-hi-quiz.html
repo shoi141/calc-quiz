@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>面積と比クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#faf5ff;}
+.rika-root{min-height:100vh;background:#faf5ff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#4c1d95;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["半径6cm、中心角60度のおうぎ形の面積は何cm²ですか（円周率3.14）？", "18.84cm²", ["6.28cm²", "37.68cm²", "113.04cm²"], "6×6×3.14×60/360＝18.84cm²。"],
+  ["半径10cm、中心角90度のおうぎ形の弧の長さは何cmですか（円周率3.14）？", "15.7cm", ["78.5cm", "7.85cm", "35.7cm"], "10×2×3.14×90/360＝15.7cm。"],
+  ["半径12cm、中心角120度のおうぎ形の面積は何cm²ですか（円周率3.14）？", "150.72cm²", ["25.12cm²", "113.04cm²", "301.44cm²"], "12×12×3.14×120/360＝150.72cm²。"],
+  ["半径6cm、中心角120度のおうぎ形のまわりの長さは何cmですか（円周率3.14）？", "24.56cm", ["12.56cm", "18.56cm", "37.68cm"], "弧は6×2×3.14×120/360＝12.56cm。\n半径2本12cmを足して24.56cm。"],
+  ["半径9cm、面積21.195cm²のおうぎ形の中心角は何度ですか（円周率3.14）？", "30度", ["60度", "45度", "20度"], "円全体は9×9×3.14＝254.34cm²。\n21.195÷254.34＝1/12なので、360×1/12＝30度。"],
+  ["1辺10cmの正方形の中に、2つの頂点を中心とする半径10cmの四分円を2つかきました。2つの四分円が重なった部分（葉っぱの形）の面積は何cm²ですか（円周率3.14）？", "57cm²", ["28.5cm²", "78.5cm²", "21.5cm²"], "四分円1つは10×10×3.14÷4＝78.5cm²。\n重なり＝四分円2つ−正方形＝78.5×2−100＝57cm²。"],
+  ["1辺10cmの正方形から、1つの頂点を中心とする半径10cmの四分円を取りのぞいた残りの面積は何cm²ですか（円周率3.14）？", "21.5cm²", ["78.5cm²", "57cm²", "43cm²"], "100−78.5＝21.5cm²。"],
+  ["半径の比が2:3の2つの円の面積の比は？", "4:9", ["2:3", "8:27", "4:6"], "面積の比は半径の比を2回かけた比。2×2:3×3＝4:9。"],
+  ["底辺が共通で、平行線の間に頂点がある2つの三角形の面積は？", "等しい", ["頂点が遠いほうが大きい", "底辺に近いほうが大きい", "比べられない"], "底辺と高さが同じなので面積は等しい（等積変形）。"],
+  ["AD//BCの台形ABCDで、対角線の交点をOとします。三角形ABOと三角形DCOの面積の関係は？", "等しい", ["ABOのほうが大きい", "DCOのほうが大きい", "比べられない"], "三角形ABCとDBCは底辺BC共通で高さが同じ。共通部分OBCを引くと、ABO＝DCO。"],
+  ["縦8cm、横12cmの長方形ABCDの内部に点Pをとり、4つの頂点と結びます。三角形PABと三角形PCDの面積の和は何cm²ですか？", "48cm²", ["96cm²", "24cm²", "32cm²"], "AB＝CD＝8cmを底辺とすると、高さの和は12cm。\n8×12÷2＝48cm²（長方形の半分）。"],
+  ["面積が60cm²の平行四辺形ABCDで、辺AD上に点Pをとります。三角形PBCの面積は何cm²ですか？", "30cm²", ["60cm²", "20cm²", "15cm²"], "底辺BC、高さは平行四辺形の高さと同じ。平行四辺形の半分で30cm²。"],
+  ["1辺8cmの正方形ABCDで、辺BCの中点をMとします。三角形AMDの面積は何cm²ですか？", "32cm²", ["16cm²", "64cm²", "24cm²"], "底辺AD＝8cm、高さ8cm。8×8÷2＝32cm²。"],
+  ["面積が54cm²の正六角形ABCDEFで、三角形ACEの面積は何cm²ですか？", "27cm²", ["18cm²", "36cm²", "9cm²"], "正六角形を中心で6つの正三角形（各9cm²）に分ける。\n三角形ACEは正六角形のちょうど半分で27cm²。"],
+  ["三角形ABCで、辺AB上の点Dと辺AC上の点Eを結ぶDEはBCに平行です。AD:DB＝2:1、BC＝12cmのとき、DEは何cmですか？", "8cm", ["4cm", "6cm", "9cm"], "三角形ADEとABCは相似で、相似比はAD:AB＝2:3。\nDE＝12×2/3＝8cm。"],
+  ["三角形ABCで、DE//BCです（DはAB上、EはAC上）。AD:AB＝3:5、DE＝9cmのとき、BCは何cmですか？", "15cm", ["5.4cm", "12cm", "18cm"], "相似比は3:5。BC＝9×5/3＝15cm。"],
+  ["AB//CDで、線分ADとBCが点Oで交わっています。AB＝6cm、CD＝9cmのとき、AO:ODは？", "2:3", ["3:2", "6:15", "1:1"], "三角形OABとODCは相似（X字型）。相似比はAB:DC＝6:9＝2:3。"],
+  ["長さ1mの棒の影が1.5mのとき、影が6mの木の高さは何mですか？", "4m", ["9m", "7.5m", "4.5m"], "高さと影の長さの比は1:1.5で一定。6÷1.5＝4m。"],
+  ["相似比が2:3の2つの立体の体積の比は？", "8:27", ["4:9", "2:3", "6:9"], "体積の比は相似比を3回かけた比。2×2×2:3×3×3＝8:27。"],
+  ["相似比が3:4の2つの図形があります。小さいほうの面積が18cm²のとき、大きいほうの面積は何cm²ですか？", "32cm²", ["24cm²", "13.5cm²", "36cm²"], "面積の比は9:16。18÷9×16＝32cm²。"],
+  ["高さ4mと6mの2本の柱が立っています。それぞれの柱の先から、もう一方の柱の根もとへひもを張りました。2本のひもが交わる点の高さは？", "2.4m", ["5m", "2m", "3m"], "交点の高さは4×6÷(4＋6)＝2.4m（相似を2回使う）。"],
+  ["三角形ABCで、DE//BC（DはAB上）、AD:DB＝1:2です。三角形ADEと台形DBCEの面積の比は？", "1:8", ["1:2", "1:9", "1:4"], "相似比AD:AB＝1:3なので、面積比は1:9。\n台形は9−1＝8。よって1:8。"],
+  ["三角形ABCで、辺BC上の点DがBD:DC＝2:3となる位置にあります。三角形ABCの面積が50cm²のとき、三角形ABDの面積は何cm²ですか？", "20cm²", ["30cm²", "25cm²", "10cm²"], "高さが同じ三角形の面積比は底辺の比。50×2/5＝20cm²。"],
+  ["三角形ABCで、辺BC上の点DがBD:DC＝3:1です。三角形ADCの面積が12cm²のとき、三角形ABCの面積は何cm²ですか？", "48cm²", ["36cm²", "16cm²", "24cm²"], "面積の比はABD:ADC＝3:1。全体は4にあたり、12×4＝48cm²。"],
+  ["面積48cm²の三角形ABCで、辺AB上にAD:DB＝1:2となる点D、辺AC上にAE:EC＝3:1となる点Eをとります。三角形ADEの面積は何cm²ですか？", "12cm²", ["16cm²", "36cm²", "24cm²"], "三角形ADE＝48×1/3×3/4＝12cm²。"],
+  ["面積54cm²の三角形ABCで、AB上にAD:DB＝2:1となる点D、AC上にAE:EC＝1:1となる点Eをとります。三角形ADEの面積は何cm²ですか？", "18cm²", ["36cm²", "27cm²", "9cm²"], "54×2/3×1/2＝18cm²。"],
+  ["面積72cm²の平行四辺形ABCDで、辺CDの中点をEとします。三角形BCEの面積は何cm²ですか？", "18cm²", ["36cm²", "24cm²", "12cm²"], "三角形BCDは平行四辺形の半分で36cm²。\nEはCDの中点なので、BCE＝36÷2＝18cm²。"],
+  ["AD//BCの台形ABCDで、AD＝4cm、BC＝6cm、対角線の交点をOとします。三角形AODが8cm²のとき、三角形BOCは何cm²ですか？", "18cm²", ["12cm²", "16cm²", "13.5cm²"], "AODとCOBは相似で相似比4:6＝2:3、面積比4:9。8÷4×9＝18cm²。"],
+  ["AD//BCの台形ABCDで、AD＝4cm、BC＝6cm、対角線の交点をOとします。三角形AODが8cm²のとき、三角形ABOは何cm²ですか？", "12cm²", ["18cm²", "8cm²", "13.5cm²"], "AO:OC＝2:3。三角形AODとDOCは高さが同じなので面積比2:3。DOC＝12cm²。\nABO＝DOC（台形の性質）＝12cm²。"],
+  ["1辺12cmの正方形ABCDで、辺AB上にAE:EB＝1:2となる点E、辺BCの中点Fをとります。三角形DEFの面積は何cm²ですか？", "60cm²", ["72cm²", "48cm²", "54cm²"], "正方形144から3つの直角三角形を引く。\nADE＝12×4÷2＝24、EBF＝8×6÷2＝24、FCD＝6×12÷2＝36。\n144−24−24−36＝60cm²。"],
+  ["三角形ABCで、辺BC上に点Dをとると、三角形ABDとADCの面積の比が3:5でした。BC＝24cmのとき、BDは何cmですか？", "9cm", ["15cm", "8cm", "14.4cm"], "高さが同じなので底辺の比が3:5。24×3/8＝9cm。"],
+  ["半径5cmの円が、直線の上をすべらずに1回転しました。円の中心が動いた長さは何cmですか（円周率3.14）？", "31.4cm", ["15.7cm", "78.5cm", "62.8cm"], "1回転で進むのは円周と同じ長さ。5×2×3.14＝31.4cm。"],
+  ["半径2cmの円が、1辺10cmの正方形の外側を辺にそって1周しました。円の中心が動いた長さは何cmですか（円周率3.14）？", "52.56cm", ["40cm", "46.28cm", "56cm"], "辺にそう部分は10×4＝40cm。\n角では半径2cmの四分円が4つで円1周分、2×2×3.14＝12.56cm。\n40＋12.56＝52.56cm。"],
+  ["半径6cm、中心角90度のおうぎ形を、直線の上ですべらずに転がし、もとと同じ向きにもどるまで動かしました。中心（おうぎ形のかなめ）が動いた長さは何cmですか（円周率3.14）？", "28.26cm", ["9.42cm", "18.84cm", "37.68cm"], "かなめは、①半径6cmの四分円の弧、②弧の長さ分の直線、③半径6cmの四分円の弧を動く。\n弧1つは6×2×3.14÷4＝9.42cm。9.42×3＝28.26cm。"],
+  ["1辺6cmの正三角形ABCを、直線の上ですべらずに転がし、点Aがもとと同じ位置関係になるまで（3回）転がしました。点Aが動いた長さは何cmですか（円周率3.14）？", "25.12cm", ["37.68cm", "12.56cm", "50.24cm"], "1回転がるごとに120度回る。Aが中心になる1回は動かない。\n半径6cm、中心角120度の弧が2つ。6×2×3.14×120/360×2＝25.12cm。"],
+  ["半径12cmのおうぎ形の弧の長さが18.84cmのとき、中心角は何度ですか（円周率3.14）？", "90度", ["60度", "120度", "45度"], "円周は12×2×3.14＝75.36cm。18.84÷75.36＝1/4。360×1/4＝90度。"],
+  ["直径10cmの円の面積は何cm²ですか（円周率3.14）？", "78.5cm²", ["314cm²", "31.4cm²", "15.7cm²"], "半径は5cm。5×5×3.14＝78.5cm²。"],
+  ["角Cが直角の直角三角形ABCで、AC＝6cm、BC＝8cm、AB＝10cmです。Cから辺ABに垂直な線CHをひくと、CHは何cmですか？", "4.8cm", ["5cm", "6cm", "7.5cm"], "面積は6×8÷2＝24cm²。\nABを底辺とみると、10×CH÷2＝24より、CH＝4.8cm。"],
+  ["底辺が同じで、高さが3倍の三角形の面積は、もとの何倍ですか？", "3倍", ["9倍", "6倍", "1.5倍"], "面積＝底辺×高さ÷2なので、高さが3倍なら面積も3倍。"],
+  ["面積60cm²の三角形ABCで、BC上にBD:DC＝1:2となる点D、AD上にAE:ED＝1:1となる点Eをとります。三角形EBDの面積は何cm²ですか？", "10cm²", ["20cm²", "15cm²", "30cm²"], "ABD＝60×1/3＝20cm²。EBDはその半分で10cm²。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "menseki-hi_best";
+const QUIZ_KEY = "rv_menseki-hi";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#7c3aed,#4c1d95)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("menseki-hi_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_menseki-hi")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("menseki-hi_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_menseki-hi")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_menseki-hi")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_menseki-hi",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_menseki-hi")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_menseki-hi",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_menseki-hi")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#ede9fe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#4c1d95",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🔺</div>
+        <h1 className="setup-title" style={{color:"#4c1d95"}}>面積と比クイズ</h1>
+        <p className="setup-sub">おうぎ形・等積変形・相似・面積比・図形の移動！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#ede9fe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#ede9fe",border:"1.5px solid #7c3aed",color:"#4c1d95"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #7c3aed":"2px solid #dee2e6",background:totalQ===n?"#7c3aed":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #4c1d95":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#7c3aed"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#ede9fe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#7c3aed)",color:"#fff",boxShadow:"0 4px 0 #4c1d95",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#4c1d95"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#7c3aed"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#7c3aed",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #7c3aed`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

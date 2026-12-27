@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>角度クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#faf5ff;}
+.rika-root{min-height:100vh;background:#faf5ff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#4c1d95;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["三角形の2つの角が58度と74度のとき、残りの角は何度ですか？", "48度", ["132度", "58度", "38度"], "三角形の3つの角の和は180度。180−58−74＝48度。"],
+  ["二等辺三角形の頂角が40度のとき、底角は何度ですか？", "70度", ["140度", "40度", "50度"], "底角2つの和は180−40＝140度。140÷2＝70度。"],
+  ["二等辺三角形の底角が35度のとき、頂角は何度ですか？", "110度", ["145度", "70度", "35度"], "180−35×2＝110度。"],
+  ["四角形の3つの角が85度、95度、110度のとき、残りの角は何度ですか？", "70度", ["90度", "110度", "250度"], "四角形の4つの角の和は360度。360−85−95−110＝70度。"],
+  ["三角形の2つの内角が45度と65度のとき、残りの角のとなりにできる外角は何度ですか？", "110度", ["70度", "135度", "115度"], "外角は、となり合わない2つの内角の和。45＋65＝110度。"],
+  ["直角三角形で、直角でない角の1つが32度のとき、もう1つは何度ですか？", "58度", ["148度", "32度", "68度"], "180−90−32＝58度。"],
+  ["三角形の外角について正しいものは？", "となり合わない2つの内角の和に等しい", ["となりの内角に等しい", "3つの内角の和に等しい", "いつも90度より大きい"], "外角＋となりの内角＝180度、内角の和も180度なので、外角＝残り2つの内角の和。"],
+  ["一直線上の角を2つに分けたとき、一方が123度なら、もう一方は何度ですか？", "57度", ["237度", "67度", "33度"], "一直線は180度。180−123＝57度。"],
+  ["正五角形の1つの内角は何度ですか？", "108度", ["72度", "540度", "120度"], "内角の和は180×(5−2)＝540度。\n540÷5＝108度。（外角360÷5＝72度から180−72でもよい）"],
+  ["正六角形の1つの内角は何度ですか？", "120度", ["60度", "720度", "132度"], "内角の和は180×(6−2)＝720度。\n720÷6＝120度。（外角360÷6＝60度から180−60でもよい）"],
+  ["正八角形の1つの内角は何度ですか？", "135度", ["45度", "1080度", "147度"], "内角の和は180×(8−2)＝1080度。\n1080÷8＝135度。（外角360÷8＝45度から180−45でもよい）"],
+  ["正十二角形の1つの内角は何度ですか？", "150度", ["30度", "1800度", "156度"], "内角の和は180×(12−2)＝1800度。\n1800÷12＝150度。（外角360÷12＝30度から180−30でもよい）"],
+  ["七角形の内角の和は何度ですか？", "900度", ["1260度", "720度", "1080度"], "n角形の内角の和は180×(n−2)。180×5＝900度。"],
+  ["十角形の内角の和は何度ですか？", "1440度", ["1800度", "1260度", "1620度"], "180×(10−2)＝1440度。"],
+  ["多角形の外角の和について正しいものは？", "どんな多角形でも360度", ["辺の数が多いほど大きい", "180度", "内角の和と同じ"], "外角の和は何角形でも360度。"],
+  ["1つの外角が24度の正多角形は？", "正十五角形", ["正十二角形", "正十八角形", "正二十四角形"], "外角の和は360度。360÷24＝15なので正十五角形。"],
+  ["図で、直線ℓとmは平行です。65°の角をもとに、xの角を求めなさい。", "65度", ["115度", "25度", "130度"], "平行線の錯角は等しい。x＝65度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"50\" x2=\"280\" y2=\"50\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"130\" x2=\"280\" y2=\"130\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"54\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"134\" fill=\"#374151\">m<\/text><line x1=\"90\" y1=\"10\" x2=\"210\" y2=\"170\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"95\" y=\"68\" fill=\"#dc2626\" font-weight=\"bold\">65°<\/text><text x=\"186\" y=\"124\" fill=\"#7c3aed\" font-weight=\"bold\">x<\/text><\/svg>"],
+  ["図で、直線ℓとmは平行です。72°の角をもとに、xの角を求めなさい。", "72度", ["108度", "18度", "144度"], "平行線の同位角は等しい。x＝72度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"50\" x2=\"280\" y2=\"50\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"130\" x2=\"280\" y2=\"130\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"54\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"134\" fill=\"#374151\">m<\/text><line x1=\"90\" y1=\"10\" x2=\"210\" y2=\"170\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"132\" y=\"44\" fill=\"#dc2626\" font-weight=\"bold\">72°<\/text><text x=\"192\" y=\"124\" fill=\"#7c3aed\" font-weight=\"bold\">x<\/text><\/svg>"],
+  ["図で、直線ℓとmは平行です。110°の角をもとに、xの角を求めなさい。", "70度", ["110度", "20度", "140度"], "平行線の同じ側の内側の角の和は180度。180−110＝70度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"50\" x2=\"280\" y2=\"50\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"130\" x2=\"280\" y2=\"130\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"54\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"134\" fill=\"#374151\">m<\/text><line x1=\"90\" y1=\"10\" x2=\"210\" y2=\"170\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"142\" y=\"68\" fill=\"#dc2626\" font-weight=\"bold\">110°<\/text><text x=\"186\" y=\"124\" fill=\"#7c3aed\" font-weight=\"bold\">x<\/text><\/svg>"],
+  ["図で、直線ℓとmは平行です。折れ線の角が35°と48°のとき、xの角は何度ですか？", "83度", ["97度", "13度", "103度"], "折れ曲がった点を通り、ℓに平行な線を引く。錯角より、x＝35＋48＝83度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"40\" x2=\"280\" y2=\"40\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"140\" x2=\"280\" y2=\"140\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"44\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"144\" fill=\"#374151\">m<\/text><polyline points=\"60,40 200,90 60,140\" fill=\"none\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"108\" y=\"52\" fill=\"#dc2626\" font-weight=\"bold\">35°<\/text><text x=\"108\" y=\"136\" fill=\"#dc2626\" font-weight=\"bold\">48°<\/text><text x=\"174\" y=\"95\" fill=\"#7c3aed\" font-weight=\"bold\">x<\/text><\/svg>"],
+  ["図で、直線ℓとmは平行です。折れ線の角が52°と29°のとき、xの角は何度ですか？", "81度", ["99度", "23度", "109度"], "折れ曲がった点を通る平行線を引くと、x＝52＋29＝81度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"40\" x2=\"280\" y2=\"40\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"140\" x2=\"280\" y2=\"140\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"44\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"144\" fill=\"#374151\">m<\/text><polyline points=\"60,40 200,90 60,140\" fill=\"none\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"108\" y=\"52\" fill=\"#dc2626\" font-weight=\"bold\">52°<\/text><text x=\"108\" y=\"136\" fill=\"#dc2626\" font-weight=\"bold\">29°<\/text><text x=\"174\" y=\"95\" fill=\"#7c3aed\" font-weight=\"bold\">x<\/text><\/svg>"],
+  ["図で、直線ℓとmは平行で、xの角は75度です。□の角は何度ですか？", "48度", ["102度", "75度", "27度"], "x＝(上の角)＋(下の角)なので、□＝75−27＝48度。", "<svg viewBox=\"0 0 300 180\" width=\"100%\" style=\"max-width:300px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"13\"><line x1=\"20\" y1=\"40\" x2=\"280\" y2=\"40\" stroke=\"#111827\" stroke-width=\"2\"/><line x1=\"20\" y1=\"140\" x2=\"280\" y2=\"140\" stroke=\"#111827\" stroke-width=\"2\"/><text x=\"284\" y=\"44\" fill=\"#374151\">ℓ<\/text><text x=\"284\" y=\"144\" fill=\"#374151\">m<\/text><polyline points=\"60,40 200,90 60,140\" fill=\"none\" stroke=\"#7c3aed\" stroke-width=\"2\"/><text x=\"108\" y=\"52\" fill=\"#dc2626\" font-weight=\"bold\">27°<\/text><text x=\"108\" y=\"136\" fill=\"#dc2626\" font-weight=\"bold\">□<\/text><text x=\"174\" y=\"95\" fill=\"#7c3aed\" font-weight=\"bold\">x＝75°<\/text><\/svg>"],
+  ["平行四辺形の1つの角が70度のとき、となりの角は何度ですか？", "110度", ["70度", "20度", "290度"], "平行四辺形のとなり合う角の和は180度。180−70＝110度。"],
+  ["平行四辺形の1つの角が70度のとき、向かい合う角は何度ですか？", "70度", ["110度", "20度", "140度"], "平行四辺形の向かい合う角は等しい。70度。"],
+  ["正方形ABCDの内側に、辺BCを1辺とする正三角形EBCをかきます。角BAEは何度ですか？", "75度", ["60度", "30度", "45度"], "AB＝BE（正方形と正三角形の辺）。角ABE＝90−60＝30度。\n三角形ABEは二等辺三角形で、(180−30)÷2＝75度。"],
+  ["正方形ABCDの内側に、辺BCを1辺とする正三角形EBCをかきます。角AEDは何度ですか？", "150度", ["120度", "135度", "90度"], "角AEB＝角DEC＝75度、角BEC＝60度。\nE のまわりは360度なので、360−75−75−60＝150度。"],
+  ["正五角形ABCDEで、対角線ACをひきます。角ACDは何度ですか？", "72度", ["108度", "36度", "54度"], "三角形ABCはAB＝BCの二等辺三角形で、角B＝108度。角BCA＝(180−108)÷2＝36度。\n角ACD＝108−36＝72度。"],
+  ["正五角形ABCDEで、対角線ACとADをひきます。角CADは何度ですか？", "36度", ["72度", "54度", "108度"], "角BAC＝角EAD＝36度。角A＝108度なので、108−36−36＝36度。"],
+  ["AB＝ACの三角形ABCで、角A＝40度です。辺AC上に点DをBD＝BCとなるようにとると、角ABDは何度ですか？", "30度", ["40度", "70度", "20度"], "角ABC＝角ACB＝70度。BD＝BCより角BDC＝70度、角DBC＝180−140＝40度。\n角ABD＝70−40＝30度。"],
+  ["正六角形ABCDEFで、対角線ACをひきます。角ACBは何度ですか？", "30度", ["60度", "120度", "45度"], "三角形ABCはAB＝BC、角B＝120度。(180−120)÷2＝30度。"],
+  ["AB＝ACの二等辺三角形ABCで、角Cの外角が115度です。角Aは何度ですか？", "50度", ["65度", "115度", "130度"], "角C＝180−115＝65度、角B＝65度。角A＝180−130＝50度。"],
+  ["円の中心をO、円周上の2点をA、Bとします。角AOBが100度のとき、角OABは何度ですか？", "40度", ["50度", "80度", "100度"], "OA＝OB（半径）なので二等辺三角形。(180−100)÷2＝40度。"],
+  ["はばが一定の紙テープを折り返しました。折り目とテープのふちがつくる角が50度のとき、ふちの一直線上で、折り目の両側にできる等しい2つの角の残りの角xは何度ですか？", "80度", ["100度", "50度", "130度"], "折り返すと、折り目の両側に50度の角が2つできる。\n一直線は180度なので、180−50×2＝80度。"],
+  ["はばが一定の紙テープを折り返しました。折り目とテープのふちがつくる角が65度のとき、ふちの一直線上で、折り目の両側にできる等しい2つの角の残りの角xは何度ですか？", "50度", ["130度", "65度", "115度"], "180−65×2＝50度。"],
+  ["紙を折り返したとき、折る前と折った後で必ず等しくなるものは？", "重なる部分の角の大きさと辺の長さ", ["紙全体の面積", "折り目の長さと紙の周り", "すべての角が90度"], "折り返しは「線対称」なので、重なる角と辺は等しい。"],
+  ["長方形ABCDを、頂点Bが辺AD上にくるように折り目CEで折りました。角BCEが20度のとき、角BECは何度ですか？", "70度", ["20度", "40度", "110度"], "折る前の三角形EBCで、角B＝90度、角BCE＝20度。\n角BEC＝180−90−20＝70度。（折っても角の大きさは変わらない）"],
+  ["三角定規の45度の角と30度の角を、頂点と1辺を重ねて置きました。残りの2辺の間の角は何度ですか？", "15度", ["75度", "60度", "105度"], "45−30＝15度。"],
+  ["三角定規の45度の角と60度の角を、頂点を合わせてとなり合わせに置きました。全体の角は何度ですか？", "105度", ["15度", "120度", "75度"], "45＋60＝105度。"],
+  ["星形（五角形の対角線でできる星）の5つの先の角の和は？", "180度", ["360度", "540度", "108度"], "三角形の外角を使うと、5つの先の角は1つの三角形の3つの角に集められる。和は180度。"],
+  ["1つの外角が40度の正多角形は？", "正九角形", ["正八角形", "正十角形", "正六角形"], "360÷40＝9なので正九角形。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "kakudo_best";
+const QUIZ_KEY = "rv_kakudo";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#7c3aed,#4c1d95)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("kakudo_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_kakudo")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("kakudo_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_kakudo")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_kakudo")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_kakudo",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_kakudo")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_kakudo",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_kakudo")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#ede9fe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#4c1d95",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">📏</div>
+        <h1 className="setup-title" style={{color:"#4c1d95"}}>角度クイズ</h1>
+        <p className="setup-sub">平行線・多角形・二等辺三角形・折り返しの角度！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#ede9fe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#ede9fe",border:"1.5px solid #7c3aed",color:"#4c1d95"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #7c3aed":"2px solid #dee2e6",background:totalQ===n?"#7c3aed":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #4c1d95":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#7c3aed"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#ede9fe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#7c3aed)",color:"#fff",boxShadow:"0 4px 0 #4c1d95",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#4c1d95"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#7c3aed"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#7c3aed",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #7c3aed`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
