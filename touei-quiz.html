@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>投影図・見取図クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#faf5ff;}
+.rika-root{min-height:100vh;background:#faf5ff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#4c1d95;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["正面から見た図（正面図）が三角形、真上から見た図（平面図）が円になる立体は？", "円すい", ["円柱", "球", "三角すい"], "正面図が三角形、平面図が円なので円すい。"],
+  ["正面から見た図（正面図）が長方形、真上から見た図（平面図）が円になる立体は？", "円柱", ["円すい", "球", "直方体"], "正面図が長方形、平面図が円なので円柱。"],
+  ["正面から見た図（正面図）が三角形、真上から見た図（平面図）が正方形になる立体は？", "正四角すい", ["三角柱", "立方体", "円すい"], "正面図が三角形、平面図が正方形なので正四角すい。"],
+  ["正面から見た図（正面図）が長方形、真上から見た図（平面図）が三角形になる立体は？", "三角柱", ["三角すい", "四角すい", "円柱"], "正面図が長方形、平面図が三角形なので三角柱。"],
+  ["正面から見た図（正面図）が円、真上から見た図（平面図）が円になる立体は？", "球", ["円柱", "円すい", "立方体"], "正面図が円、平面図が円なので球。"],
+  ["正面から見た図（正面図）が長方形、真上から見た図（平面図）が正方形になる立体は？", "正四角柱（直方体）", ["立方体", "四角すい", "円柱"], "正面図が長方形、平面図が正方形なので正四角柱（直方体）。"],
+  ["立体を真上から見た図を何といいますか？", "平面図", ["正面図", "側面図", "展開図"], "真上から見た図が平面図、真正面から見た図が正面図。"],
+  ["立体を真正面から見た図を何といいますか？", "正面図", ["平面図", "側面図", "見取図"], "真正面から見た図が正面図。"],
+  ["立体を正面・真上・真横から見た図をまとめて何といいますか？", "投影図", ["見取図", "展開図", "縮図"], "正面図・平面図・側面図をまとめて投影図（三面図）という。"],
+  ["正面図が縦4cm・横6cmの長方形、平面図が半径3cmの円である立体の体積は何cm³ですか（円周率3.14）？", "113.04cm³", ["37.68cm³", "75.36cm³", "452.16cm³"], "半径3cm、高さ4cmの円柱。3×3×3.14×4＝113.04cm³。"],
+  ["正面図が底辺6cm・高さ4cmの二等辺三角形、平面図が直径6cmの円である立体の体積は何cm³ですか（円周率3.14）？", "37.68cm³", ["113.04cm³", "150.72cm³", "75.36cm³"], "底面の半径3cm、高さ4cmの円すい。3×3×3.14×4÷3＝37.68cm³。"],
+  ["正面図が縦5cm・横3cmの長方形、平面図が1辺3cmの正方形である立体の体積は何cm³ですか？", "45cm³", ["15cm³", "75cm³", "30cm³"], "底面が1辺3cmの正方形、高さ5cmの直方体。3×3×5＝45cm³。"],
+  ["正面図が底辺6cm・高さ5cmの二等辺三角形、平面図が1辺6cmの正方形（対角線入り）である立体の体積は何cm³ですか？", "60cm³", ["180cm³", "90cm³", "30cm³"], "正四角すい。6×6×5÷3＝60cm³。"],
+  ["見取図で考えます。三角すいの辺の数は？", "6本", ["4本", "5本", "8本"], "底面の3本と、頂点へのびる3本で6本。"],
+  ["見取図で考えます。六角柱の辺の数は？", "18本", ["12本", "16本", "24本"], "上下の六角形で12本、たての辺6本で18本。"],
+  ["見取図で考えます。四角すいの頂点の数は？", "5個", ["4個", "6個", "8個"], "底面の4つと、上の頂点1つで5個。"],
+  ["見取図で考えます。五角すいの辺の数は？", "10本", ["5本", "15本", "12本"], "底面の5本と、頂点へのびる5本で10本。"],
+  ["見取図で考えます。三角柱の面の数は？", "5つ", ["3つ", "4つ", "6つ"], "上下の三角形2つと、側面の長方形3つで5つ。"],
+  ["見取図で考えます。円柱の面の数は？", "3つ", ["2つ", "1つ", "4つ"], "上下の円2つと、曲がった側面1つで3つ。"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。立方体は全部で何個ですか？（図の数：奥の列 2、1／手前の列 3、1）", "7個", ["4個", "6個", "8個"], "2＋1＋3＋1＝7個。", "<svg viewBox=\"0 0 160 130\" width=\"100%\" style=\"max-width:200px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"40\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><text x=\"80.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。この立体の体積は何cm³ですか？（図の数：奥の列 1、2、1／手前の列 0、3、2）", "9cm³", ["5cm³", "6cm³", "12cm³"], "1＋2＋1＋3＋2＝9個なので9cm³。", "<svg viewBox=\"0 0 200 130\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"120\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"120\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><text x=\"100.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。この立体の表面積は何cm²ですか？（図の数：奥の列 2、1／手前の列 3、1）", "26cm²", ["30cm²", "24cm²", "42cm²"], "上下から見ると4cm²ずつで8cm²。\n前後、左右から見える面と、くぼみの面を数えると全部で26cm²。", "<svg viewBox=\"0 0 160 130\" width=\"100%\" style=\"max-width:200px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"40\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><text x=\"80.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。この立体の表面積は何cm²ですか？（図の数：奥の列 1、2、1／手前の列 0、3、2）", "32cm²", ["36cm²", "28cm²", "54cm²"], "上下から見ると5cm²ずつ。前後・左右から見える面と、段差でできる面をすべて数えると32cm²。", "<svg viewBox=\"0 0 200 130\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"120\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"120\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><text x=\"100.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。真正面から見た図（正面図）には、正方形がいくつ見えますか？（図の数：奥の列 2、1／手前の列 3、1）", "4つ", ["7つ", "5つ", "3つ"], "正面から見ると、左の列は高いほうの3段、右の列は1段。3＋1＝4つ。", "<svg viewBox=\"0 0 160 130\" width=\"100%\" style=\"max-width:200px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"40\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><text x=\"80.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["1辺1cmの立方体を積みました。図は真上から見た図で、数はその場所に積んだ個数です。真正面から見た図（正面図）には、正方形がいくつ見えますか？（図の数：奥の列 1、2、1／手前の列 0、3、2）", "6つ", ["9つ", "5つ", "7つ"], "正面から見ると、各列の高いほうが見える。左から1、3、2段で6つ。", "<svg viewBox=\"0 0 200 130\" width=\"100%\" style=\"max-width:280px\" xmlns=\"http://www.w3.org/2000/svg\" font-size=\"18\"><rect x=\"40\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"60.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><rect x=\"120\" y=\"10\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"36.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">1<\/text><rect x=\"80\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"100.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">3<\/text><rect x=\"120\" y=\"50\" width=\"40\" height=\"40\" fill=\"#ede9fe\" stroke=\"#4c1d95\" stroke-width=\"2\"/><text x=\"140.0\" y=\"76.0\" text-anchor=\"middle\" fill=\"#111827\" font-weight=\"bold\">2<\/text><text x=\"100.0\" y=\"120\" text-anchor=\"middle\" font-size=\"12\" fill=\"#374151\">（手前・正面側）<\/text><\/svg>"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から2段、3段、1段に見え、真横（右）から見ると奥の列から3段、1段、2段に見えます。立方体はいちばん多くて何個ですか？", "14個", ["12個", "6個", "18個"], "各マスに「その列の正面の段数」と「その行の横の段数」の小さいほうまで積める。\n全部足すと14個。"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から2段、3段、1段に見え、真横（右）から見ると奥の列から3段、1段、2段に見えます。立方体はいちばん少なくて何個ですか？", "6個", ["7個", "5個", "14個"], "正面と横の段数がどちらも見えるように、高い段を重ねて使う。\nできるだけ少なく積むと6個。"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から3段、2段、2段に見え、真横（右）から見ると奥の列から2段、3段、1段に見えます。立方体はいちばん多くて何個ですか？", "16個", ["14個", "8個", "21個"], "各マスに「その列の正面の段数」と「その行の横の段数」の小さいほうまで積める。\n全部足すと16個。"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から3段、2段、2段に見え、真横（右）から見ると奥の列から2段、3段、1段に見えます。立方体はいちばん少なくて何個ですか？", "8個", ["9個", "7個", "16個"], "正面と横の段数がどちらも見えるように、高い段を重ねて使う。\nできるだけ少なく積むと8個。"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から1段、2段、3段に見え、真横（右）から見ると奥の列から3段、2段、1段に見えます。立方体はいちばん多くて何個ですか？", "14個", ["12個", "6個", "18個"], "各マスに「その列の正面の段数」と「その行の横の段数」の小さいほうまで積める。\n全部足すと14個。"],
+  ["同じ大きさの立方体を、たて3列・横3列のマスの上に積みました。真正面から見ると左の列から1段、2段、3段に見え、真横（右）から見ると奥の列から3段、2段、1段に見えます。立方体はいちばん少なくて何個ですか？", "6個", ["7個", "5個", "14個"], "正面と横の段数がどちらも見えるように、高い段を重ねて使う。\nできるだけ少なく積むと6個。"],
+  ["同じ大きさの立方体を、たて2列・横2列のマスの上に積みました。真正面から見ると左の列から2段、1段に見え、真横（右）から見ると奥の列から1段、2段に見えます。立方体はいちばん多くて何個ですか？", "5個", ["6個", "3個", "10個"], "奥の行は1段まで、手前の行は左2段・右1段まで積める。1＋1＋2＋1＝5個。"],
+  ["同じ大きさの立方体を、たて2列・横2列のマスの上に積みました。真正面から見ると左の列から2段、1段に見え、真横（右）から見ると奥の列から1段、2段に見えます。立方体はいちばん少なくて何個ですか？", "3個", ["4個", "5個", "2個"], "手前の左に2段、奥の右に1段…と重ねて使うと、いちばん少なくて3個。"],
+  ["1辺3個ずつ、合わせて27個の立方体を積んで大きな立方体にし、床に置きました。どの方向から見ても（床の下はのぞく）見えない小さな立方体は何個ですか？", "2個", ["1個", "3個", "8個"], "見えないのは、上の面と4つの側面のどれにもふくまれない立方体。\n真ん中の1列で、下2段の2個。"],
+  ["1辺4個ずつ、合わせて64個の立方体を積んで大きな立方体にし、床に置きました。外から見える（床の下はのぞく）小さな立方体は何個ですか？", "52個", ["56個", "48個", "60個"], "見えないのは、内側2×2の列のうち下3段で、2×2×3＝12個。64−12＝52個。"],
+  ["1辺4個ずつ、合わせて64個の立方体を積んだ大きな立方体の表面全体に色をぬり、ばらばらにしました。どの面にも色がついていない立方体は何個ですか？", "8個", ["4個", "16個", "24個"], "内側の2×2×2＝8個。"],
+  ["1辺1cmの立方体3個をL字形につないだ立体の表面積は何cm²ですか？", "14cm²", ["18cm²", "16cm²", "12cm²"], "3個の表面18cm²から、くっついた面2か所×2＝4cm²を引く。\n答えは14cm²。"],
+  ["1辺1cmの立方体4個を一列につないだ立体の表面積は何cm²ですか？", "18cm²", ["24cm²", "20cm²", "16cm²"], "4個で24cm²、くっついた面3か所×2＝6cm²を引く。\n答えは18cm²。"],
+  ["1辺1cmの立方体8個を2×2×2に積んだ立体の表面積は何cm²ですか？", "24cm²", ["48cm²", "26cm²", "22cm²"], "1辺2cmの立方体と同じ。2×2×6＝24cm²。\n答えは24cm²。"],
+  ["1辺1cmの立方体6個を階段の形（下から3個、2個、1個）に並べた立体の表面積は何cm²ですか？", "24cm²", ["36cm²", "26cm²", "22cm²"], "前後から見ると6cm²ずつ。上と右から見ると3cm²ずつ、下と左から見ると3cm²ずつ。\n答えは24cm²。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "touei_best";
+const QUIZ_KEY = "rv_touei";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#7c3aed,#4c1d95)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("touei_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_touei")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("touei_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_touei")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_touei")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_touei",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_touei")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_touei",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_touei")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#ede9fe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#4c1d95",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#faf5ff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🧱</div>
+        <h1 className="setup-title" style={{color:"#4c1d95"}}>投影図・見取図クイズ</h1>
+        <p className="setup-sub">投影図・積み木の個数・見取図・表面積！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#ede9fe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#ede9fe",border:"1.5px solid #7c3aed",color:"#4c1d95"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #7c3aed":"2px solid #dee2e6",background:totalQ===n?"#7c3aed":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #4c1d95":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#faf5ff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#4c1d95"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#7c3aed"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#ede9fe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#7c3aed)",color:"#fff",boxShadow:"0 4px 0 #4c1d95",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#4c1d95"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#7c3aed"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#7c3aed",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #7c3aed`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #4c1d95"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
