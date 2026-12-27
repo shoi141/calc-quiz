@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>数の性質クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#ecfeff;}
+.rika-root{min-height:100vh;background:#ecfeff;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#164e63;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["36の約数は全部で何個ありますか？", "9個", ["8個", "10個", "6個"], "1、2、3、4、6、9、12、18、36の9個。"],
+  ["48の約数をすべてたすといくつですか？", "124", ["76", "123", "96"], "1＋2＋3＋4＋6＋8＋12＋16＋24＋48＝124。"],
+  ["24と36の最大公約数は？", "12", ["6", "72", "4"], "24＝2×2×2×3、36＝2×2×3×3。共通は2×2×3＝12。"],
+  ["24と36の最小公倍数は？", "72", ["144", "12", "864"], "最大公約数12を使って、12×2×3＝72。"],
+  ["18と30と45の最小公倍数は？", "90", ["180", "270", "45"], "18＝2×3×3、30＝2×3×5、45＝3×3×5。2×3×3×5＝90。"],
+  ["1から100までの整数に、7の倍数は何個ありますか？", "14個", ["15個", "13個", "7個"], "100÷7＝14あまり2なので14個。"],
+  ["100以下の整数で、6でも8でもわり切れる数は何個ありますか？", "4個", ["2個", "16個", "12個"], "6と8の最小公倍数は24。100÷24＝4あまり4で4個。"],
+  ["2けたの整数のうち、4の倍数は何個ありますか？", "22個", ["24個", "25個", "23個"], "99÷4＝24、9÷4＝2。24−2＝22個（12〜96）。"],
+  ["約数がちょうど3個ある2けたの整数は何個ありますか？", "2個", ["3個", "4個", "1個"], "約数が3個になるのは素数×素数（同じ素数）の数。2けたでは25（5×5）と49（7×7）の2個。"],
+  ["1から30までの整数に、素数は何個ありますか？", "10個", ["11個", "9個", "15個"], "2、3、5、7、11、13、17、19、23、29の10個。（1は素数ではない）"],
+  ["縦24cm、横36cmの長方形の紙を、同じ大きさの正方形にあまりなく切り分けます。できるだけ大きな正方形にすると、1辺は何cmですか？", "12cm", ["6cm", "72cm", "4cm"], "24と36の最大公約数は12。1辺12cm。"],
+  ["縦24cm、横36cmの長方形の紙を、できるだけ大きな同じ大きさの正方形にあまりなく切り分けると、正方形は何枚できますか？", "6枚", ["12枚", "4枚", "24枚"], "1辺12cmなので、縦に2枚、横に3枚。2×3＝6枚。"],
+  ["縦6cm、横8cmの長方形のタイルを同じ向きにすきまなく並べて、できるだけ小さい正方形をつくります。正方形の1辺は何cmですか？", "24cm", ["48cm", "12cm", "14cm"], "6と8の最小公倍数は24。"],
+  ["縦6cm、横8cmの長方形のタイルを同じ向きに並べて、できるだけ小さい正方形をつくります。タイルは何枚いりますか？", "12枚", ["24枚", "6枚", "48枚"], "1辺24cm。縦に24÷6＝4枚、横に24÷8＝3枚。4×3＝12枚。"],
+  ["Aのバスは12分おき、Bのバスは15分おきに発車します。午前8時に同時に発車したあと、次に同時に発車するのは何分後ですか？", "60分後", ["30分後", "180分後", "27分後"], "12と15の最小公倍数は60。60分後（午前9時）。"],
+  ["あめ48個とガム72個を、何人かの子どもにそれぞれ同じ数ずつ、あまりなく配ります。できるだけ多くの子どもに配ると、何人ですか？", "24人", ["12人", "8人", "144人"], "48と72の最大公約数は24。24人。"],
+  ["5でわっても7でわっても3あまる2けたの整数のうち、いちばん小さい数は？", "38", ["35", "33", "73"], "5と7の最小公倍数35に3を足して38。"],
+  ["4でわると1あまり、6でわると3あまる整数のうち、いちばん小さい数は？", "9", ["21", "13", "5"], "4でわって1あまる数：1、5、9、13…。このうち6でわって3あまる最初の数は9。"],
+  ["3でわると2あまり、5でわると4あまる整数のうち、いちばん小さい数は？", "14", ["29", "11", "9"], "どちらも「あと1でわり切れる」。3と5の最小公倍数15から1を引いて14。"],
+  ["100以下の整数で、6でわると4あまる数は何個ありますか？", "17個", ["16個", "18個", "15個"], "4、10、16、…、100。(100−4)÷6＋1＝17個。"],
+  ["38をわると2あまり、62をわると2あまる整数のうち、いちばん大きい数は？", "12", ["6", "24", "4"], "38−2＝36と62−2＝60の公約数のうち、2より大きいもの。最大公約数は12。"],
+  ["123456789を9でわったあまりは？", "0", ["1", "8", "3"], "9でわったあまりは、各位の数の和を9でわったあまりと同じ。1＋2＋…＋9＝45はわり切れるので0。"],
+  ["7でわると5あまる数を3倍して、7でわるといくつあまりますか？", "1", ["5", "3", "15"], "5×3＝15を7でわったあまりと同じ。15÷7＝2あまり1。"],
+  ["3/7と4/9では、どちらが大きいですか？", "4/9", ["3/7", "同じ", "くらべられない"], "通分すると3/7＝27/63、4/9＝28/63。4/9のほうが大きい。"],
+  ["分母が12の分数で、1より小さく、約分できないものは何個ありますか？", "4個", ["11個", "5個", "6個"], "分子が12と共通の約数をもたない数：1、5、7、11の4個。"],
+  ["0.375を分数で表すと？", "3/8", ["3/4", "375/100", "3/5"], "0.375＝375/1000＝3/8。"],
+  ["1/3より大きく1/2より小さい、分母が12の分数は？", "5/12", ["4/12", "6/12", "7/12"], "1/3＝4/12、1/2＝6/12。その間は5/12。"],
+  ["18/24を約分して、いちばん簡単な分数にすると？", "3/4", ["9/12", "6/8", "2/3"], "18と24の最大公約数6でわって3/4。"],
+  ["奇数と奇数をたすと、答えはどうなりますか？", "いつも偶数", ["いつも奇数", "偶数のことも奇数のこともある", "いつも3の倍数"], "奇数＋奇数＝偶数。（例：3＋5＝8）"],
+  ["偶数と奇数をかけると、答えはどうなりますか？", "いつも偶数", ["いつも奇数", "偶数のことも奇数のこともある", "いつも0"], "どちらかが偶数なら、積は偶数。"],
+  ["連続する3つの整数の和が51です。いちばん小さい数は？", "16", ["17", "15", "18"], "真ん中の数は51÷3＝17。いちばん小さい数は16。"],
+  ["連続する5つの奇数の和が75です。いちばん大きい数は？", "19", ["15", "17", "21"], "真ん中は75÷5＝15。奇数は2ずつ増えるので、15＋4＝19。"],
+  ["1×2×3×…×20を計算すると、一の位から0は何個続きますか？", "4個", ["2個", "5個", "3個"], "0は2×5で1個できる。5の倍数は5、10、15、20の4個なので0は4個。"],
+  ["1×2×3×…×10を計算すると、一の位から0は何個続きますか？", "2個", ["1個", "3個", "4個"], "5の倍数は5と10の2個。0は2個。"],
+  ["ある整数が3の倍数かどうかを見分ける方法は？", "各位の数の和が3の倍数", ["一の位が3", "下2けたが3の倍数", "一の位が偶数"], "各位の数の和が3の倍数なら、その数は3の倍数。"],
+  ["ある整数が4の倍数かどうかを見分ける方法は？", "下2けたが4の倍数", ["一の位が4", "各位の数の和が4の倍数", "一の位が偶数"], "100は4でわり切れるので、下2けたが4の倍数ならその数も4の倍数。"],
+  ["60の約数のうち、偶数は何個ありますか？", "8個", ["6個", "12個", "4個"], "60の約数は12個。そのうち奇数は15の約数1、3、5、15の4個。12−4＝8個。"],
+  ["360を素数の積で表すと？", "2×2×2×3×3×5", ["2×2×3×3×10", "6×6×10", "2×3×5×12"], "360＝2×180＝2×2×90＝2×2×2×45＝2×2×2×3×3×5。"],
+  ["1から200までの整数で、4の倍数でも6の倍数でもない数は何個ありますか？", "133個", ["117個", "150個", "67個"], "4の倍数50個、6の倍数33個、12の倍数16個。\n4か6の倍数は50＋33−16＝67個。200−67＝133個。"],
+  ["2つの整数の積が432で、最大公約数が6です。最小公倍数は？", "72", ["36", "144", "2592"], "2つの数の積＝最大公約数×最小公倍数。432÷6＝72。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "kazu-seishitsu_best";
+const QUIZ_KEY = "rv_kazu-seishitsu";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#0891b2,#164e63)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("kazu-seishitsu_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_kazu-seishitsu")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("kazu-seishitsu_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_kazu-seishitsu")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_kazu-seishitsu")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_kazu-seishitsu",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_kazu-seishitsu")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_kazu-seishitsu",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_kazu-seishitsu")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#ecfeff"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#164e63"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#cffafe",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#164e63",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #164e63"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#ecfeff"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🔟</div>
+        <h1 className="setup-title" style={{color:"#164e63"}}>数の性質クイズ</h1>
+        <p className="setup-sub">約数・倍数・あまり・分数・整数の性質！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#cffafe":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#cffafe",border:"1.5px solid #0891b2",color:"#164e63"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #0891b2":"2px solid #dee2e6",background:totalQ===n?"#0891b2":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #164e63":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #164e63"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#ecfeff"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#164e63"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#0891b2"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#cffafe"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #164e63"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#0891b2)",color:"#fff",boxShadow:"0 4px 0 #164e63",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#164e63"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#0891b2"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#0891b2",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #0891b2`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #164e63"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>比例・反比例とデータクイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#f0fdf4;}
+.rika-root{min-height:100vh;background:#f0fdf4;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#14532d;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["yがxに比例し、y＝3×xです。xが7のとき、yはいくつですか？", "21", ["10", "2と1/3", "24"], "y＝3×7＝21。"],
+  ["yはxに比例し、xが4のときyは10です。xが10のとき、yはいくつですか？", "25", ["16", "40", "4"], "きまった数は10÷4＝2.5。y＝2.5×10＝25。"],
+  ["同じ太さの針金3mの重さは210gです。この針金5mの重さは何gですか？", "350g", ["126g", "420g", "280g"], "1mは70g。70×5＝350g。"],
+  ["比例のグラフはどんな形ですか？", "0の点を通る直線", ["0の点を通らない直線", "曲線", "横にまっすぐな線"], "比例のグラフは、0の点（原点）を通る直線になる。"],
+  ["yがxに比例するときの式の形は？", "y＝きまった数×x", ["y＝きまった数÷x", "y＝x＋きまった数", "x×y＝0"], "比例はy＝きまった数×xで表せる。"],
+  ["ある車はガソリン12Lで180km走ります。ガソリン30Lでは何km走りますか？", "450km", ["72km", "360km", "540km"], "1Lで15km。15×30＝450km。"],
+  ["yがxに比例するとき、xが3倍になるとyはどうなりますか？", "3倍になる", ["1/3倍になる", "変わらない", "3増える"], "比例では、xが□倍になるとyも□倍になる。"],
+  ["ばねに20gのおもりをつけると3cmのびます。50gのおもりでは何cmのびますか？（のびはおもりの重さに比例）", "7.5cm", ["1.2cm", "10cm", "6cm"], "1gで0.15cmのびる。0.15×50＝7.5cm。"],
+  ["yはxに反比例し、x×y＝24です。xが6のとき、yはいくつですか？", "4", ["144", "18", "30"], "y＝24÷6＝4。"],
+  ["面積が36cm²の長方形で、縦が9cmのとき、横は何cmですか？", "4cm", ["27cm", "9cm", "4.5cm"], "縦×横＝36。36÷9＝4cm。（縦と横は反比例）"],
+  ["同じ道のりを時速40kmで走ると3時間かかります。時速60kmで走ると何時間かかりますか？", "2時間", ["4.5時間", "3時間", "2.5時間"], "道のりは40×3＝120km。120÷60＝2時間。（速さと時間は反比例）"],
+  ["反比例のグラフはどんな形ですか？", "なめらかな曲線", ["0の点を通る直線", "折れ線", "横にまっすぐな線"], "反比例のグラフは、0の点を通らないなめらかな曲線になる。"],
+  ["yがxに反比例するとき、xが2倍になるとyはどうなりますか？", "1/2倍になる", ["2倍になる", "変わらない", "2減る"], "反比例では、xが□倍になるとyは1/□倍になる。"],
+  ["歯の数が20の歯車が30回転する間に、かみ合う歯の数40の歯車は何回転しますか？", "15回転", ["60回転", "30回転", "10回転"], "歯の数×回転数は同じ。20×30＝600。600÷40＝15回転。"],
+  ["6人で8日かかる仕事を、12人ですると何日かかりますか？", "4日", ["16日", "6日", "2日"], "仕事の量は6×8＝48。48÷12＝4日。（人数と日数は反比例）"],
+  ["「1個60円のりんごの個数と代金」の関係は？", "比例", ["反比例", "どちらでもない", "比べられない"], "個数が2倍、3倍…になると代金も2倍、3倍…になるので比例。"],
+  ["「まわりの長さが20cmの長方形の縦の長さと横の長さ」の関係は？", "比例でも反比例でもない", ["比例", "反比例", "いつも等しい"], "縦＋横＝10cmで一定。和が一定なので、比例でも反比例でもない。"],
+  ["yはxに反比例し、xが3のときyは8です。xが4のとき、yはいくつですか？", "6", ["10", "7", "9"], "x×y＝24。24÷4＝6。"],
+  ["yはxに比例し、xが6のときyは4です。yが10のとき、xはいくつですか？", "15", ["12", "8", "20"], "きまった数は4÷6＝2/3。x＝10÷2/3＝15。"],
+  ["コピー用紙100枚の重さは400gです。2.6kgの紙のたばは何枚ですか？", "650枚", ["260枚", "6500枚", "1040枚"], "1枚4g。2600÷4＝650枚。"],
+  ["縮尺1/25000の地図で4cmの長さは、実際には何kmですか？", "1km", ["10km", "0.1km", "100km"], "4×25000＝100000cm＝1000m＝1km。"],
+  ["実際の長さ2.5kmは、縮尺1/50000の地図では何cmですか？", "5cm", ["50cm", "0.5cm", "12.5cm"], "2.5km＝250000cm。250000÷50000＝5cm。"],
+  ["実際に300mのきょりが、地図上で6cmでした。この地図の縮尺は？", "1/5000", ["1/50", "1/500", "1/50000"], "300m＝30000cm。30000÷6＝5000なので1/5000。"],
+  ["縮尺1/1000の地図で、縦2cm、横3cmの長方形の土地の実際の面積は？", "600m²", ["6m²", "60m²", "6000m²"], "実際は縦20m、横30m。20×30＝600m²。"],
+  ["縮尺1/200の縮図で3cmの長さは、実際には何mですか？", "6m", ["60m", "0.6m", "600m"], "3×200＝600cm＝6m。"],
+  ["9人のテストの点数は 3、5、5、6、7、8、8、8、13（点）です。平均値は何点ですか？", "7点", ["8点", "6点", "6.5点"], "合計は63点。63÷9＝7点。"],
+  ["9人のテストの点数は 3、5、5、6、7、8、8、8、13（点）です。中央値は何点ですか？", "7点", ["8点", "6点", "5点"], "小さい順に並べて真ん中（5番目）の値。7点。"],
+  ["9人のテストの点数は 3、5、5、6、7、8、8、8、13（点）です。最頻値は何点ですか？", "8点", ["5点", "7点", "13点"], "いちばん多く出てくる値。8が3回で最頻値は8点。"],
+  ["9人のテストの点数は 3、5、5、6、7、8、8、8、13（点）です。範囲（最大値−最小値）は何点ですか？", "10点", ["13点", "3点", "7点"], "13−3＝10点。"],
+  ["6人の記録は 2、4、5、7、8、10（m）です。中央値は何mですか？", "6m", ["5m", "7m", "4.5m"], "人数が偶数なので、真ん中の2つ（5と7）の平均。(5＋7)÷2＝6m。"],
+  ["4回のテストの平均点が75点でした。5回目に何点とれば、5回の平均点が78点になりますか？", "90点", ["81点", "78点", "85点"], "5回の合計は78×5＝390点。4回の合計は300点。390−300＝90点。"],
+  ["男子20人の平均点が60点、女子30人の平均点が70点です。全体の平均点は何点ですか？", "66点", ["65点", "64点", "68点"], "合計は1200＋2100＝3300点。3300÷50＝66点。"],
+  ["度数分布表で「10点以上20点未満」の階級に入るのは、次のうちどれですか？", "10点", ["20点", "9点", "21点"], "「以上」はその数をふくみ、「未満」はふくまない。10点は入り、20点は入らない。"],
+  ["データのちらばりのようすを表すのに適したグラフは？", "ヒストグラム（柱状グラフ）", ["円グラフ", "帯グラフ", "絵グラフ"], "階級ごとの度数を柱で表すヒストグラムは、ちらばりがわかりやすい。"],
+  ["全体に対する部分の割合を表すのに適したグラフは？", "円グラフや帯グラフ", ["折れ線グラフ", "ヒストグラム", "棒グラフだけ"], "割合を表すには円グラフや帯グラフが適している。"],
+  ["円グラフで、全体の25%を表すおうぎ形の中心角は何度ですか？", "90度", ["25度", "45度", "100度"], "360×0.25＝90度。"],
+  ["長さ20cmの帯グラフで、30%を表す部分の長さは何cmですか？", "6cm", ["3cm", "7.5cm", "12cm"], "20×0.3＝6cm。"],
+  ["40人のクラスで、ある階級の度数が10人でした。この階級の人数は全体の何%ですか？", "25%", ["10%", "40%", "20%"], "10÷40＝0.25→25%。"],
+  ["水そうに一定の割合で水を入れると、深さは時間に比例して1分に2cmずつ増えます。深さ30cmになるのは何分後ですか？", "15分後", ["60分後", "28分後", "32分後"], "30÷2＝15分後。"],
+  ["「時速4kmで歩くときの時間と道のり」の関係は？", "比例", ["反比例", "どちらでもない", "時間がたつと減る"], "道のり＝4×時間なので、比例。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "hirei-data_best";
+const QUIZ_KEY = "rv_hirei-data";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#16a34a,#14532d)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("hirei-data_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_hirei-data")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("hirei-data_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_hirei-data")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_hirei-data")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_hirei-data",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_hirei-data")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_hirei-data",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_hirei-data")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#dcfce7",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#14532d",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#f0fdf4"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">📈</div>
+        <h1 className="setup-title" style={{color:"#14532d"}}>比例・反比例とデータクイズ</h1>
+        <p className="setup-sub">比例・反比例・縮尺・平均値・中央値・グラフ！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#dcfce7":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#dcfce7",border:"1.5px solid #16a34a",color:"#14532d"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #16a34a":"2px solid #dee2e6",background:totalQ===n?"#16a34a":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #14532d":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#f0fdf4"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#14532d"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#16a34a"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#dcfce7"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#16a34a)",color:"#fff",boxShadow:"0 4px 0 #14532d",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#14532d"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#16a34a"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#16a34a",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #16a34a`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #14532d"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

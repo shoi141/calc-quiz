@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>計算と逆算クイズ</title>
+<link rel="stylesheet" href="common.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+body{background:#fff7ed;}
+.rika-root{min-height:100vh;background:#fff7ed;padding:12px;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px;}
+.select-grid{display:flex;flex-direction:column;gap:8px;}
+.select-btn{width:100%;padding:13px 16px;border:2px solid #e5e7eb;border-radius:14px;background:#fff;cursor:pointer;font-size:14px;font-weight:bold;text-align:left;font-family:inherit;}
+.select-btn.show-correct{background:#d1fae5;border-color:#10b981;color:#065f46;}
+.select-btn.wrong{background:#fee2e2;border-color:#ef4444;color:#7c2d12;opacity:0.7;}
+.explanation-card{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:12px;padding:12px 14px;font-size:13px;color:#78350f;line-height:1.9;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function randomStars(n){return Array.from({length:n},()=>["⭐","🌟","✨"][randInt(0,2)]).join(" ");}
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const BANK_DATA = [
+  ["12＋18÷3×2 を計算すると？", "24", ["30", "48", "20"], "わり算・かけ算を先に。18÷3×2＝12。12＋12＝24。"],
+  ["(25−7)×4÷6 を計算すると？", "12", ["18", "24", "8"], "( )の中が先。18×4÷6＝12。"],
+  ["100−(36＋4×6)÷5 を計算すると？", "88", ["94", "176", "84"], "( )の中のかけ算が先。36＋24＝60。60÷5＝12。100−12＝88。"],
+  ["8×(15−9)＋42÷7 を計算すると？", "54", ["60", "108", "50"], "8×6＝48、42÷7＝6。48＋6＝54。"],
+  ["3＋4×(5＋6)−7 を計算すると？", "40", ["46", "80", "36"], "4×11＝44。3＋44−7＝40。"],
+  ["72÷(4＋2×4) を計算すると？", "6", ["12", "2", "7"], "( )の中は4＋8＝12。72÷12＝6。"],
+  ["3/4＋5/6 を計算すると？", "1と7/12", ["2と1/12", "3と1/6", "1と1/3"], "通分して9/12＋10/12＝19/12＝1と7/12。"],
+  ["2と1/3−1と3/4 を計算すると？", "7/12", ["1と1/12", "1と1/6", "1と7/12"], "7/3−7/4＝28/12−21/12＝7/12。"],
+  ["1.25×0.8 を計算すると？", "1", ["1.5", "2", "0.75"], "1.25×0.8＝1。（1.25は5/4、0.8は4/5）"],
+  ["0.6÷1.5 を計算すると？", "0.4", ["0.9", "0.8", "1.4"], "0.6÷1.5＝6÷15＝0.4。"],
+  ["3/5×10/9 を計算すると？", "2/3", ["1と1/6", "1と1/3", "1と2/3"], "約分して1/1×2/3＝2/3。"],
+  ["2/3÷4/9 を計算すると？", "1と1/2", ["2", "3", "1と1/4"], "わる数を逆数にしてかける。2/3×9/4＝3/2＝1と1/2。"],
+  ["0.75＋1/4×2 を計算すると？", "1と1/4", ["1と3/4", "2と1/2", "1"], "かけ算が先。1/4×2＝0.5。0.75＋0.5＝1.25。"],
+  ["(1/2＋1/3)×12 を計算すると？", "10", ["10と1/2", "20", "9と3/4"], "分配法則で1/2×12＋1/3×12＝6＋4＝10。"],
+  ["(□−8)×3＝27 の□にあてはまる数は？", "17", ["18", "34", "20"], "□−8＝27÷3＝9。□＝17。"],
+  ["48÷□＋5＝11 の□にあてはまる数は？", "8", ["9", "16", "11"], "48÷□＝6。□＝48÷6＝8。"],
+  ["7×(□＋4)＝63 の□にあてはまる数は？", "5", ["6", "10", "8"], "□＋4＝9。□＝5。"],
+  ["(□×4−6)÷2＝15 の□にあてはまる数は？", "9", ["10", "18", "12"], "□×4−6＝30。□×4＝36。□＝9。"],
+  ["3/4×□＝9/10 の□にあてはまる数は？", "1と1/5", ["2と1/5", "2と2/5", "1と7/10"], "□＝9/10÷3/4＝9/10×4/3＝6/5＝1と1/5。"],
+  ["□÷0.25＝12 の□にあてはまる数は？", "3", ["4", "6", "2"], "□＝12×0.25＝3。"],
+  ["25−□×3＝7 の□にあてはまる数は？", "6", ["7", "12", "9"], "□×3＝25−7＝18。□＝6。"],
+  ["(□＋1/2)×4＝7 の□にあてはまる数は？", "1と1/4", ["2と1/4", "2と1/2", "1と3/4"], "□＋1/2＝7/4。□＝7/4−2/4＝5/4＝1と1/4。"],
+  ["120÷(□−7)＝8 の□にあてはまる数は？", "22", ["23", "44", "25"], "□−7＝15。□＝22。"],
+  ["2.4÷□＋1.2＝2 の□にあてはまる数は？", "3", ["4", "6", "2"], "2.4÷□＝0.8。□＝2.4÷0.8＝3。"],
+  ["くふうして計算しましょう。25×36 ＝？", "900", ["910", "1800", "899"], "36＝4×9とすると、25×4×9＝100×9＝900。"],
+  ["くふうして計算しましょう。99×47 ＝？", "4653", ["4663", "9306", "4652"], "(100−1)×47＝4700−47＝4653。"],
+  ["くふうして計算しましょう。3.14×7＋3.14×3 ＝？", "31.4", ["41.4", "62.8", "30.4"], "分配法則で3.14×(7＋3)＝3.14×10＝31.4。"],
+  ["くふうして計算しましょう。37×24＋63×24 ＝？", "2400", ["2410", "4800", "2399"], "(37＋63)×24＝100×24＝2400。"],
+  ["くふうして計算しましょう。1/2＋1/6＋1/12＋1/20 ＝？", "4/5", ["9/10", "1/2", "7/10"], "1/(1×2)＋1/(2×3)＋…と考え、1−1/2＋1/2−1/3＋…＝1−1/5＝4/5。"],
+  ["くふうして計算しましょう。125×88 ＝？", "11000", ["11010", "22000", "10999"], "125×8×11＝1000×11＝11000。"],
+  ["くふうして計算しましょう。8.7×2.5×4 ＝？", "87", ["97", "174", "86"], "2.5×4＝10を先に。8.7×10＝87。"],
+  ["くふうして計算しましょう。1/(1×2)＋1/(2×3)＋…＋1/(9×10) ＝？", "9/10", ["1", "1/2", "4/5"], "1/(n×(n＋1))＝1/n−1/(n＋1)。\n1−1/10＝9/10。"],
+  ["2.5kmは何mですか？", "2500m", ["250m", "25000m", "25m"], "1km＝1000m。2.5×1000＝2500m。"],
+  ["3.6時間は何時間何分ですか？", "3時間36分", ["3時間6分", "3時間60分", "3時間30分"], "0.6時間＝60×0.6＝36分。"],
+  ["1.2haは何m²ですか？", "12000m²", ["1200m²", "120000m²", "120m²"], "1ha＝10000m²。1.2×10000＝12000m²。"],
+  ["0.45Lは何mLですか？", "450mL", ["45mL", "4500mL", "4.5mL"], "1L＝1000mL。0.45×1000＝450mL。"],
+  ["1m²は何cm²ですか？", "10000cm²", ["100cm²", "1000cm²", "100000cm²"], "1m＝100cm。100×100＝10000cm²。"],
+  ["2時間15分は何時間ですか？", "2.25時間", ["2.15時間", "2.5時間", "2.75時間"], "15分＝15/60時間＝0.25時間。"],
+  ["1日は何分ですか？", "1440分", ["720分", "3600分", "1400分"], "24時間×60分＝1440分。"],
+  ["5dLは何Lですか？", "0.5L", ["5L", "0.05L", "50L"], "1L＝10dL。5dL＝0.5L。"]
+];
+</script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const STORAGE_KEY = "keisan_best";
+const QUIZ_KEY = "rv_keisan";
+const Q_OPTIONS = [5, 10, 15, 20];
+const BTN = "linear-gradient(135deg,#ea580c,#7c2d12)";
+const BANK = BANK_DATA;
+
+function pickProblems(total) {
+  const shuffled = shuffle(BANK);
+  const result=[]; const used=new Set();
+  while(result.length<total){
+    const idx=Math.floor(Math.random()*shuffled.length);
+    if(!used.has(idx)||shuffled.length<total){used.add(idx);result.push({...shuffled[idx]});}
+  }
+  return result;
+}
+function buildProblem([q,ans,wrongs,exp,fig]){
+  const opts=shuffle([ans,...wrongs.slice(0,3)]);
+  return {question:q,options:opts,answer:opts.indexOf(ans),explanation:`【正解】${ans}
+${exp}`,figure:fig||null};
+}
+
+function SelectAnswer({problem,checked,userAnswer,onAnswer}){
+  return(<div className="select-grid">{problem.options.map((opt,i)=>{
+    let cls="select-btn";
+    if(checked){if(i===problem.answer)cls+=" show-correct";else if(i===userAnswer)cls+=" wrong";}
+    return(<button key={i} className={cls} onClick={()=>!checked&&onAnswer(i)}>
+      <span style={{color:"#6b7280",marginRight:"8px",fontWeight:"normal"}}>{"①②③④"[i]}</span>{opt}
+    </button>);
+  })}</div>);
+}
+
+function App(){
+  const [mode,setMode]=useState("setup");
+  const [reviewBank,setReviewBank]=useState([]);
+  const [totalQ,setTotalQ]=useState(10);
+  const [problems,setProblems]=useState([]);
+  const [current,setCurrent]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [best,setBest]=useState(0);
+  const [checked,setChecked]=useState(false);
+  const [userAnswer,setUserAnswer]=useState(null);
+  const [celeb,setCeleb]=useState(false);
+  const [isCorrect,setIsCorrect]=useState(false);
+
+  useEffect(()=>{
+    try{const s=localStorage.getItem("keisan_best");if(s)setBest(parseInt(s)||0);}catch(_){}
+    setReviewBank(JSON.parse(localStorage.getItem("rv_keisan")||'[]'));
+  },[]);
+  const saveBest=v=>{try{localStorage.setItem("keisan_best",String(v));}catch(_){}};
+
+  const startReview=()=>{
+    const bank=JSON.parse(localStorage.getItem("rv_keisan")||'[]');
+    setReviewBank(bank);
+    if(bank.length===0){setMode("setup");return;}
+    const r=bank.map(p=>{const c=p.options[p.answer];const opts=shuffle([...p.options]);return{...p,options:opts,answer:opts.indexOf(c)};});
+    setProblems(r);setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("review");
+  };
+  const startQuiz=()=>{
+    const raw=shuffle(BANK).slice(0,totalQ);
+    setProblems(raw.map(buildProblem));
+    setCurrent(0);setScore(0);setStreak(0);
+    setChecked(false);setUserAnswer(null);setCeleb(false);setMode("quiz");
+  };
+  const problem=problems[current]||null;
+  const handleAnswer=ans=>{
+    if(checked)return;
+    setUserAnswer(ans);setChecked(true);
+    const ok=ans===problem.answer;setIsCorrect(ok);
+    if(ok){
+      setScore(s=>s+1);const ns=streak+1;setStreak(ns);
+      if(ns>best){setBest(ns);saveBest(ns);}
+      setCeleb(true);setTimeout(()=>setCeleb(false),1800);
+      try{const b=JSON.parse(localStorage.getItem("rv_keisan")||'[]');const id=problem.question;const i=b.findIndex(x=>x._id===id);if(i>=0){b[i].ok=(b[i].ok||0)+1;if(b[i].ok>=5)b.splice(i,1);localStorage.setItem("rv_keisan",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }else{
+      setStreak(0);
+      try{const b=JSON.parse(localStorage.getItem("rv_keisan")||'[]');const id=problem.question;if(!b.find(x=>x._id===id)){b.push({...problem,_id:id,ok:0});localStorage.setItem("rv_keisan",JSON.stringify(b));}setReviewBank([...b]);}catch(_){}
+    }
+  };
+  const nextQuestion=()=>{
+    const _end=current+1>=problems.length;
+    if(_end&&mode==="review"){const b=JSON.parse(localStorage.getItem("rv_keisan")||'[]');setReviewBank([...b]);if(b.length>0){startReview();}else{setMode("graduated");}return;}
+    if(_end){setMode("result");return;}
+    setCurrent(c=>c+1);setChecked(false);setUserAnswer(null);setCeleb(false);
+  };
+  const progress=problem?(current/problems.length)*100:0;
+
+  if(mode==="graduated")return(
+    <div className="setup-wrap" style={{background:"#fff7ed"}}><div className="setup-card">
+      <div className="setup-emoji">🎓</div>
+      <h2 className="setup-title" style={{color:"#7c2d12"}}> 復習バンク卒業！</h2>
+      <div style={{background:"#ffedd5",borderRadius:"14px",padding:"16px",marginBottom:"16px",fontSize:"13px",color:"#7c2d12",lineHeight:"1.8"}}>🌟 マスター達成！</div>
+      <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #7c2d12"}} onClick={()=>setMode("setup")}>もどる</button>
+    </div></div>
+  );
+
+  if(mode==="setup")return(
+    <div className="setup-wrap" style={{background:"#fff7ed"}}>
+      <div className="setup-card">
+        <div style={{textAlign:"center",marginBottom:"12px",fontSize:"12px"}}>
+          <a href="https://shoi141.github.io/calc-quiz/" style={{color:"#adb5bd",textDecoration:"none"}}>← 算数トップ</a>
+          {"　|　"}
+          <a href="https://shoi141.github.io/quiz-portal/" style={{color:"#adb5bd",textDecoration:"none"}}>🏠 教科トップ</a>
+        </div>
+        <div className="setup-emoji">🧮</div>
+        <h1 className="setup-title" style={{color:"#7c2d12"}}>計算と逆算クイズ</h1>
+        <p className="setup-sub">計算の順序・分数小数・逆算・計算のくふう・単位！</p>
+        <div style={{marginBottom:"16px"}}>
+          <button onClick={()=>{if(reviewBank.length>0)startReview();}} style={{width:"100%",padding:"14px 16px",borderRadius:"14px",cursor:reviewBank.length>0?"pointer":"default",border:reviewBank.length>0?"2px solid #ef4444":"2px solid #e5e7eb",background:reviewBank.length>0?"#ffedd5":"#f9fafb",display:"flex",alignItems:"center",justifyContent:"space-between",fontFamily:"inherit",opacity:reviewBank.length===0?0.45:1}}>
+            <div style={{textAlign:"left"}}><div style={{fontWeight:"900",fontSize:"15px",color:reviewBank.length>0?"#1d4ed8":"#374151"}}>📚 復習モード</div>{reviewBank.length>0&&<div style={{fontSize:"11px",color:"#ef4444",marginTop:"2px"}}>タップして今すぐ開始！</div>}</div>
+            <span style={{background:reviewBank.length>0?"#ef4444":"#d1d5db",color:"#fff",borderRadius:"99px",padding:"4px 12px",fontSize:"13px",fontWeight:"bold"}}>{reviewBank.length>0?reviewBank.length+"問":"なし"}</span>
+          </button>
+          {reviewBank.length===0&&<div style={{fontSize:"11px",color:"#9ca3af",textAlign:"center",marginTop:"4px"}}>間違えた問題が溜まるとここで復習できます</div>}
+        </div>
+        {best>0&&<div className="best-badge" style={{background:"#ffedd5",border:"1.5px solid #ea580c",color:"#7c2d12"}}>🏆 最高連続記録：<strong>{best}問</strong></div>}
+        <div className="qcount-section">何問やる？</div>
+        <div className="qcount-grid">
+          {Q_OPTIONS.map(n=>(<button key={n} className="qcount-btn" style={{border:totalQ===n?"2px solid #ea580c":"2px solid #dee2e6",background:totalQ===n?"#ea580c":"#f8f9fa",color:totalQ===n?"#fff":"#495057",boxShadow:totalQ===n?"0 3px 0 #7c2d12":"none"}} onClick={()=>setTotalQ(n)}>{n}問</button>))}
+        </div>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #7c2d12"}} onClick={startQuiz}>スタート！ 🚀</button>
+      </div>
+    </div>
+  );
+
+  if(mode==="result"){
+    const pct=Math.round((score/problems.length)*100);
+    return(<div className="setup-wrap" style={{background:"#fff7ed"}}><div className="setup-card">
+      <div className="setup-emoji">{pct===100?"🏆":pct>=70?"🎉":"💪"}</div>
+      <h2 className="setup-title" style={{color:"#7c2d12"}}> おわり！</h2>
+      <p className="result-score">{problems.length}問中 <span className="result-big" style={{color:"#ea580c"}}>{score}</span> 問正解</p>
+      <div className="pct-bar-bg" style={{background:"#ffedd5"}}><div className="pct-bar-fill" style={{background:BTN,width:`${pct}%`}}/></div>
+      <p className="pct-text">{pct}%</p>
+      <div className="streak-result-row">
+        <div className="streak-result-box"><div className="streak-result-label">この回の最高連続</div><div className="streak-result-val" style={{color:"#ef4444"}}>🔥 {streak}問</div></div>
+        <div className="streak-result-box"><div className="streak-result-label">歴代最高連続</div><div className="streak-result-val" style={{color:"#f59f00"}}>🏆 {best}問</div></div>
+      </div>
+      <div style={{display:"flex",gap:"8px",marginTop:"16px"}}>
+        <button className="start-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #7c2d12"}} onClick={startQuiz}>もう一度</button>
+        <button className="start-btn" style={{background:"#868e96",color:"#fff",boxShadow:"0 4px 0 #495057"}} onClick={()=>setMode("setup")}>設定へ</button>
+      </div>
+      {reviewBank.length>0&&<button className="start-btn" style={{background:"linear-gradient(135deg,#ef4444,#ea580c)",color:"#fff",boxShadow:"0 4px 0 #7c2d12",marginTop:"8px",width:"100%"}} onClick={startReview}>続けて復習する 📚 ({reviewBank.length}問)</button>}
+    </div></div>);
+  }
+
+  if(!problem)return null;
+  return(
+    <div className="rika-root">
+      {celeb&&(<div className="celeb-overlay"><div className="celeb-box">
+        <div className="celeb-emoji">🎉</div>
+        <div className="celeb-text" style={{color:"#7c2d12"}} >せいかい！</div>
+        <div className="celeb-stars">{randomStars(5)}</div>
+        {streak>=3&&<div className="celeb-streak" style={{background:"#ea580c"}} >🔥 {streak}れんぞく！</div>}
+        {streak===best&&streak>1&&<div className="celeb-streak" style={{background:"#f59f00",marginTop:"6px"}}>🏆 新記録！</div>}
+      </div></div>)}
+      <div className="quiz-header">
+        <button className="back-btn" onClick={()=>setMode("setup")}>← もどる</button>
+        <span className="q-label">Q{current+1}<span className="q-total">/{problems.length}</span></span>
+        <span className="streak-badge">🔥{streak}</span>
+      </div>
+      <div className="progress-bar-bg"><div className="progress-fill" style={{background:"#ea580c",width:`${progress}%`}}/></div>
+      <div className="problem-card" style={{borderTop:`5px solid #ea580c`}}>
+        <div style={{fontSize:"16px",fontWeight:"bold",lineHeight:"1.8",marginBottom:"14px",whiteSpace:"pre-wrap"}}>{problem.question}</div>
+        {problem.figure&&<div style={{textAlign:"center",marginBottom:"14px"}} dangerouslySetInnerHTML={{__html:problem.figure}}/>}
+        <SelectAnswer problem={problem} checked={checked} userAnswer={userAnswer} onAnswer={handleAnswer}/>
+      </div>
+      {checked&&(<>
+        <div style={{textAlign:"center",fontSize:"18px",fontWeight:"900",color:isCorrect?"#10b981":"#ef4444"}}>{isCorrect?"⭕ 正解！":"❌ 不正解"}</div>
+        <div className="explanation-card">
+          <div style={{fontWeight:"900",marginBottom:"4px",fontSize:"12px",color:"#92400e"}}>💡 解説</div>
+          {problem.explanation.split("\n").map((line,i)=><div key={i}>{line}</div>)}
+        </div>
+        <button className="next-btn" style={{background:BTN,color:"#fff",boxShadow:"0 4px 0 #7c2d12"}} onClick={nextQuestion}>{current+1>=problems.length?"結果を見る 🎉":"つぎへ →"}</button>
+      </>)}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
